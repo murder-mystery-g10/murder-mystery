@@ -30,8 +30,8 @@ export function CasePicker({
     <div className="dossier-panel">
       <div className="dossier-panel-header">
         <div className="dossier-folder-tab">
-          <span className="folder-tab-label">CASE FILE NO. 1926/V</span>
-          <span className="folder-tab-sub">TURDA CRIMINAL ARCHIVE</span>
+          <span className="folder-tab-label">CASE FILES</span>
+          <span className="folder-tab-sub">INVESTIGATION ARCHIVE</span>
         </div>
         <div className="dossier-confidential-stamp">STRICTLY CONFIDENTIAL</div>
       </div>
@@ -66,9 +66,6 @@ export function CasePicker({
                 <div className="case-file-heading">
                   <span className="case-file-meta-number">CRIMINAL CASE • REOPENED FILE</span>
                   <h3 className="case-file-title">{c.title}</h3>
-                  <div className="case-file-place">
-                    Vornicu Manor, near Turda • Night of November 14–15, 1926
-                  </div>
                 </div>
 
                 <div className="case-file-tags">
@@ -84,23 +81,6 @@ export function CasePicker({
               <div className="case-file-section">
                 <span className="case-file-section-label">PRELIMINARY FIELD REPORT:</span>
                 <p className="case-file-summary">{c.summary}</p>
-              </div>
-
-              <div className="case-file-briefing-grid">
-                <div className="briefing-fact">
-                  <span className="fact-label">VICTIM</span>
-                  <span className="fact-value">Matei Vornicu, 64 (lumber mill owner)</span>
-                </div>
-                <div className="briefing-fact">
-                  <span className="fact-label">CRIME SCENE</span>
-                  <span className="fact-value">The manor library (under judicial seal)</span>
-                </div>
-                <div className="briefing-fact">
-                  <span className="fact-label">SUSPECTS HELD</span>
-                  <span className="fact-value">
-                    4 people (the doctor, the housekeeper, the wife, the nephew)
-                  </span>
-                </div>
               </div>
 
               <div className="case-file-footer">

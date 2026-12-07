@@ -8,6 +8,7 @@ import { LobbyCodeBadge } from '../components/LobbyCodeBadge'
 import { Navbar } from '../components/Navbar'
 import { PlayerList } from '../components/PlayerList'
 import { RoomView } from '../components/RoomView'
+import { ThemeScope } from '../components/ThemeScope'
 import { useGameStore } from '../stores/gameStore'
 import { useCanStartGame, useIsHost, useLobbyStore } from '../stores/lobbyStore'
 import { isMockMode } from '../lib/mock'
@@ -29,6 +30,8 @@ export function LobbyPage() {
   const gameResult = useGameStore((s) => s.gameResult)
   const accusation = useGameStore((s) => s.accusation)
   const you = useGameStore((s) => s.snapshot?.you)
+  const theme = useGameStore((s) => s.snapshot?.theme)
+  const snapshotLobbyCode = useGameStore((s) => s.snapshot?.lobby.code)
   const openAccusationModal = useGameStore((s) => s.openAccusationModal)
 
   const [directJoinName, setDirectJoinName] = useState('')
@@ -151,62 +154,66 @@ export function LobbyPage() {
   // If the game has ended / result is available, show the end screen immediately
   if (gameResult) {
     return (
-      <div className="page-wrapper">
-        <Navbar />
-        <main className="desk-container">
-          <EndScreen />
-        </main>
-      </div>
+      <ThemeScope theme={snapshotLobbyCode === lobby.code ? theme : undefined}>
+        <div className="page-wrapper">
+          <Navbar />
+          <main className="desk-container">
+            <EndScreen />
+          </main>
+        </div>
+      </ThemeScope>
     )
   }
 
   // If game has started
   if (lobby.status === 'playing') {
     return (
-      <div className="page-wrapper">
-        <Navbar />
-        <main className="desk-container">
-          <AccusationDialog />
+      <ThemeScope theme={theme}>
+        <div className="page-wrapper">
+          <Navbar />
+          <main className="desk-container">
+            <AccusationDialog />
 
-          {accusation ? (
-            <div
-              className="dispatch-alert"
-              role="alert"
-              style={{
-                marginBottom: '1.5rem',
-                border: '1px solid var(--brass-accent)',
-                background: 'rgba(194, 159, 85, 0.12)',
-              }}
-            >
-              <span>
-                {you && accusation.votes?.[you] !== undefined
-                  ? '⚖️ A final accusation has been proposed. Waiting for the other detectives.'
-                  : '⚖️ A final accusation has been proposed and is awaiting your vote!'}
-              </span>
-              <button
-                type="button"
-                className="btn-order btn-order-primary"
-                style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem' }}
-                onClick={openAccusationModal}
+            {accusation ? (
+              <div
+                className="dispatch-alert"
+                role="alert"
+                style={{
+                  marginBottom: '1.5rem',
+                  border: '1px solid var(--brass-accent)',
+                  background: 'var(--brass-alert-bg)',
+                }}
               >
-                Review & Vote
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
-              <button
-                type="button"
-                className="btn-order btn-order-primary"
-                onClick={openAccusationModal}
-              >
-                ⚖️ Formulate Accusation
-              </button>
-            </div>
-          )}
+                <span>
+                  {you && accusation.votes?.[you] !== undefined
+                    ? '⚖️ A final accusation has been proposed. Waiting for the other detectives.'
+                    : '⚖️ A final accusation has been proposed and is awaiting your vote!'}
+                </span>
+                <button
+                  type="button"
+                  className="btn-order btn-order-primary"
+                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem' }}
+                  onClick={openAccusationModal}
+                >
+                  Review & Vote
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
+                <button
+                  type="button"
+                  className="btn-order btn-order-primary"
+                  onClick={openAccusationModal}
+                >
+                  ⚖️ Formulate Accusation
+                </button>
+              </div>
+            )}
 
-          <RoomView />
-        </main>
-      </div>
+            <RoomView />
+          </main>
+        </div>
+      </ThemeScope>
     )
   }
 
@@ -273,7 +280,7 @@ export function LobbyPage() {
             {isHost ? (
               canStart ? (
                 <span className="order-ready-status">
-                  ✓ All conditions are met. The lead investigator can order the team to the manor.
+                  ✓ All conditions are met. The lead investigator can start the investigation.
                 </span>
               ) : (
                 <span className="order-waiting-status">{reason}</span>

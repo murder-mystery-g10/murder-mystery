@@ -30,6 +30,7 @@ describe('HomePage', () => {
     expect(screen.getByText('Join a team')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create lobby' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Join game' })).toBeInTheDocument()
+    expect(screen.queryByText(/Turda|Vornicu|1926|Kingdom of Romania/i)).not.toBeInTheDocument()
   })
 
   it('disables submit button when required inputs are empty', () => {

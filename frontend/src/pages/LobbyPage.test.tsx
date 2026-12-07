@@ -117,6 +117,7 @@ describe('LobbyPage', () => {
       renderLobby(code)
 
       expect(screen.getByText('Station Waiting Room')).toBeInTheDocument()
+      expect(screen.queryByText('TURDA POLICE PREFECTURE')).not.toBeInTheDocument()
       expect(screen.getByTestId('lobby-code-display')).toHaveTextContent(code)
       expect(screen.getByText('Inspector Moldovan')).toBeInTheDocument()
       expect(screen.getByText('Death at Vornicu Manor')).toBeInTheDocument()

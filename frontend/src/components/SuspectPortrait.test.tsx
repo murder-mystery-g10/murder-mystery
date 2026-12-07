@@ -6,6 +6,7 @@ import { useGameStore } from '../stores/gameStore'
 import { makeSnapshot } from '../test/fixtures'
 import { InterrogationScreen } from './InterrogationScreen'
 import { SuspectPortrait } from './SuspectPortrait'
+import { ThemeScope } from './ThemeScope'
 
 vi.mock('../lib/useThemeMap', () => ({ useThemeMap: () => undefined }))
 const emotions = [
@@ -111,35 +112,47 @@ describe('portrait asset mapping', () => {
     'selects and draws $archetype / $emotion from the existing asset set',
     (suspect) => {
       render(
-        <SuspectPortrait
-          theme="conac"
-          archetype={suspect.archetype}
-          emotion={suspect.emotion}
-          name={suspect.name}
-        />,
+        <ThemeScope theme="conac">
+          <SuspectPortrait
+            theme="conac"
+            archetype={suspect.archetype}
+            emotion={suspect.emotion}
+            name={suspect.name}
+          />
+        </ThemeScope>,
       )
       expectPortrait(suspect, suspect.emotion)
     },
   )
   it('falls back safely when a case has no matching portrait assets', () => {
     render(
-      <SuspectPortrait theme="unknown" archetype="unknown" emotion="calm" name="New suspect" />,
+      <ThemeScope theme="unknown">
+        <SuspectPortrait theme="unknown" archetype="unknown" emotion="calm" name="New suspect" />
+      </ThemeScope>,
     )
     expect(screen.getByText('Portrait unavailable for New suspect.')).toBeInTheDocument()
   })
   it('shows a fallback if the browser fails to load an existing asset', () => {
-    render(<SuspectPortrait theme="conac" archetype="doctor" emotion="angry" name="Doctor" />)
+    render(
+      <ThemeScope theme="conac">
+        <SuspectPortrait theme="conac" archetype="doctor" emotion="angry" name="Doctor" />
+      </ThemeScope>,
+    )
     act(() => images.at(-1)!.onerror?.())
     expect(screen.getByText('Portrait unavailable for Doctor.')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
   it('ignores a late image load from the previous emotion', () => {
     const { rerender } = render(
-      <SuspectPortrait theme="conac" archetype="doctor" emotion="calm" name="Dr. Ilie Strat" />,
+      <ThemeScope theme="conac">
+        <SuspectPortrait theme="conac" archetype="doctor" emotion="calm" name="Dr. Ilie Strat" />
+      </ThemeScope>,
     )
     const oldImage = images.at(-1)!
     rerender(
-      <SuspectPortrait theme="conac" archetype="doctor" emotion="broken" name="Dr. Ilie Strat" />,
+      <ThemeScope theme="conac">
+        <SuspectPortrait theme="conac" archetype="doctor" emotion="broken" name="Dr. Ilie Strat" />
+      </ThemeScope>,
     )
     expectPortrait(suspects[0], 'broken')
     const draws = drawImage.mock.calls.length
@@ -150,7 +163,11 @@ describe('portrait asset mapping', () => {
 describe('backend emotion updates with the real portrait component', () => {
   it.each(suspects)('updates $name through every emotion without refreshing', (suspect) => {
     seedScreen()
-    const { container } = render(<InterrogationScreen onReturnToStation={vi.fn()} />)
+    const { container } = render(
+      <ThemeScope theme="conac">
+        <InterrogationScreen onReturnToStation={vi.fn()} />
+      </ThemeScope>,
+    )
     fireEvent.click(screen.getByRole('button', { name: new RegExp(suspect.name) }))
     const screenElement = container.querySelector('.interrogation')
     expectPortrait(suspect, 'calm')
@@ -164,7 +181,11 @@ describe('backend emotion updates with the real portrait component', () => {
   })
   it('keeps other suspects independent and shows their latest emotion when selected', () => {
     seedScreen()
-    render(<InterrogationScreen onReturnToStation={vi.fn()} />)
+    render(
+      <ThemeScope theme="conac">
+        <InterrogationScreen onReturnToStation={vi.fn()} />
+      </ThemeScope>,
+    )
     expectPortrait(suspects[0], 'calm')
     const loaded = images.length
     deliverAnswer(answerFor('victor', 'arrogant', 0))
@@ -179,7 +200,11 @@ describe('backend emotion updates with the real portrait component', () => {
     const snapshot = seedScreen()
     snapshot.interrogations[0].entries = [answerFor('strat', 'sad', 0).entry]
     useGameStore.getState().applySnapshot(snapshot)
-    render(<InterrogationScreen onReturnToStation={vi.fn()} />)
+    render(
+      <ThemeScope theme="conac">
+        <InterrogationScreen onReturnToStation={vi.fn()} />
+      </ThemeScope>,
+    )
     expectPortrait(suspects[0], 'sad')
     act(() => {
       useGameStore.getState().applySnapshot({

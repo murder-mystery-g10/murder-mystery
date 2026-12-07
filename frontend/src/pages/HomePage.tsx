@@ -52,9 +52,7 @@ export function HomePage() {
 
       <main className="desk-container">
         <header className="registry-masthead">
-          <div className="masthead-prefecture">
-            KINGDOM OF ROMANIA • CRIMINAL INVESTIGATION DIVISION
-          </div>
+          <div className="masthead-prefecture">CRIMINAL INVESTIGATION • CASE FILES</div>
           <h1 className="masthead-title">Investigation Bureau</h1>
         </header>
 

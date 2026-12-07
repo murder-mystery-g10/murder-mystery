@@ -35,6 +35,7 @@ interface BoardNodeData extends Record<string, unknown> {
   title: string
   summary: string
   meta?: string
+  onOpen: () => void
   onEdit?: () => void
   onRemove: () => void
 }
@@ -75,6 +76,19 @@ function BoardCardNode({ data, selected }: NodeProps<BoardNode>) {
       <Handle type="target" position={Position.Left} aria-label={`Connect to ${data.title}`} />
       <header className="investigation-board-card-header">
         <span className="investigation-board-card-kind">{kindLabel(data.kind)}</span>
+        <button
+          type="button"
+          className="investigation-board-card-open nodrag"
+          aria-label={`Enlarge ${data.title}`}
+          aria-haspopup="dialog"
+          title="Read the full card"
+          onClick={(event) => {
+            event.stopPropagation()
+            data.onOpen()
+          }}
+        >
+          ⤢
+        </button>
         <button
           type="button"
           className="investigation-board-card-remove nodrag"
@@ -169,6 +183,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
   const [edges, setEdges, applyFlowEdgeChanges] = useEdgesState<BoardEdge>([])
   const [draftNote, setDraftNote] = useState('')
   const [editingNote, setEditingNote] = useState<{ id: string; text: string } | null>(null)
+  const [openCard, setOpenCard] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const [boardError, setBoardError] = useState<string | null>(null)
   const { screenToFlowPosition } = useReactFlow()
@@ -244,6 +259,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
                 kind: item.kind,
                 title: 'Team note',
                 summary: item.text ?? '',
+                onOpen: () => setOpenCard(item.id),
                 onEdit: () => handleEditNote(item.id, item.text ?? ''),
                 onRemove: () => handleRemoveItem(item.id),
               }
@@ -253,6 +269,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
                 summary:
                   reference?.summary ?? 'This item is no longer available in the game snapshot.',
                 meta: reference?.meta,
+                onOpen: () => setOpenCard(item.id),
                 onRemove: () => handleRemoveItem(item.id),
               }
         return {
@@ -361,6 +378,8 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
     }
   }
 
+  // Read from the live nodes: the card shows the latest text, and closes if it leaves the board.
+  const enlarged = openCard ? nodes.find((node) => node.id === openCard)?.data : undefined
   const pinnedReferences = useMemo(
     () => new Set(boardItems.flatMap((item) => (item.ref ? [itemKey(item.kind, item.ref)] : []))),
     [boardItems],
@@ -594,8 +613,29 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
         </aside>
       </div>
 
+      {enlarged && (
+        <InvestigationDialog title={enlarged.title} onClose={() => setOpenCard(null)}>
+          <article className="investigation-board-enlarged" data-kind={enlarged.kind}>
+            {enlarged.title !== kindLabel(enlarged.kind) && (
+              <p className="investigation-board-card-kind">{kindLabel(enlarged.kind)}</p>
+            )}
+            {enlarged.meta && (
+              <p className="investigation-board-enlarged-meta">
+                {enlarged.kind === 'quote' ? `Question: ${enlarged.meta}` : enlarged.meta}
+              </p>
+            )}
+            <p className="investigation-board-enlarged-text">
+              {enlarged.kind === 'quote' ? `Answer: ${enlarged.summary}` : enlarged.summary}
+            </p>
+          </article>
+        </InvestigationDialog>
+      )}
       {editingNote && (
-        <InvestigationDialog title="Edit team note" onClose={() => setEditingNote(null)}>
+        <InvestigationDialog
+          title="Edit team note"
+          onClose={() => setEditingNote(null)}
+          closeOnOutsideClick={false}
+        >
           <form
             className="investigation-board-edit-form"
             onSubmit={(event) => void submitNoteEdit(event)}

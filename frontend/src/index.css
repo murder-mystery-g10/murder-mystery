@@ -1700,6 +1700,56 @@ main.status-page {
   cursor: pointer;
 }
 
+.investigation-board-card-open {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--border-rule);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.investigation-board-card-open:hover,
+.investigation-board-card-open:focus-visible {
+  border-color: var(--brass-accent);
+  color: var(--brass-accent);
+}
+
+.investigation-board-enlarged {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.investigation-board-enlarged .investigation-board-card-kind {
+  margin: 0;
+}
+
+.investigation-board-enlarged[data-kind='suspect'] .investigation-board-card-kind {
+  color: #d17a7c;
+}
+
+.investigation-board-enlarged[data-kind='quote'] .investigation-board-card-kind {
+  color: #aebbc4;
+}
+
+.investigation-board-enlarged-meta {
+  color: var(--ink-faint);
+  font-family: var(--font-typewriter);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.investigation-board-enlarged-text {
+  color: var(--ink-primary);
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
 .investigation-board-card-remove:hover,
 .investigation-board-card-remove:focus-visible {
   border-color: var(--seal-burgundy);

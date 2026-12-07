@@ -83,6 +83,14 @@ export function RoomView() {
     const pending = { room: request.room, pending: true }
     setUnlock(pending)
     const ack = await unlockRoom(request)
+    if (ack.ok) {
+      // Opening the door takes the player in; the form stays busy until the move is answered.
+      setStationView(null)
+      setError(null)
+      const entered = await enterRoom(request.room)
+      if (entered.ok) setDetail((current) => (current?.kind === 'inspection' ? null : current))
+      else setError(entered.error ?? 'The door is open, but you could not enter. Try again.')
+    }
     setUnlock((current) => {
       if (current !== pending) return current
       if (ack.ok) return null

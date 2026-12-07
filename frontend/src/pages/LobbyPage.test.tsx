@@ -339,7 +339,7 @@ describe('LobbyPage', () => {
       expect(notebook.getByText('Heart-drop bottle')).toBeInTheDocument()
     })
 
-    it('offers only discovered keys and lets the player enter separately after unlocking', async () => {
+    it('offers only discovered keys and enters the room after unlocking it', async () => {
       const snapshot = makeSnapshot()
       snapshot.theme = 'conac'
       snapshot.lobby.players[0].location = 'library'
@@ -370,16 +370,13 @@ describe('LobbyPage', () => {
       expect(form.queryByRole('option', { name: 'Medicine bottle' })).not.toBeInTheDocument()
       fireEvent.change(form.getByLabelText('Key from your notebook'), { target: { value: key.id } })
       vi.mocked(emitUnlockRoom).mockResolvedValueOnce({ ok: true })
+      vi.mocked(emitEnterRoom).mockResolvedValueOnce({ ok: true })
       await act(async () => fireEvent.click(form.getByRole('button', { name: 'Unlock' })))
 
       expect(emitUnlockRoom).toHaveBeenCalledWith({ room: 'master_bedroom', key_clue: 'B5' })
-      const openRoom = await screen.findByRole('button', { name: 'Master bedroom' })
-      expect(emitEnterRoom).not.toHaveBeenCalled()
-      expect(screen.getByRole('img', { name: 'Library' })).toBeInTheDocument()
-
-      vi.mocked(emitEnterRoom).mockResolvedValueOnce({ ok: true })
-      fireEvent.click(openRoom)
+      expect(emitEnterRoom).toHaveBeenCalledWith({ room: 'master_bedroom' })
       expect(await screen.findByRole('img', { name: 'Master bedroom' })).toBeInTheDocument()
+      expect(screen.queryByRole('img', { name: 'Library' })).not.toBeInTheDocument()
     })
 
     it('preserves leading zeroes in codes and reacts when another player opens the room', async () => {

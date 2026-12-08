@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 import {
   BaseEdge,
   Background,
@@ -70,9 +79,21 @@ function kindLabel(kind: BoardItemKind): string {
   }
 }
 
+/** When the board opened. Cards that appear later were just pinned and get the pin animation. */
+const BoardOpenedAt = createContext(0)
+const NEW_PIN_AFTER_MS = 1000
+
 function BoardCardNode({ data, selected }: NodeProps<BoardNode>) {
+  const openedAt = useContext(BoardOpenedAt)
+  const [pinned] = useState(() => Date.now() - openedAt > NEW_PIN_AFTER_MS)
+
   return (
-    <article className="investigation-board-card" data-kind={data.kind} data-selected={selected}>
+    <article
+      className="investigation-board-card"
+      data-kind={data.kind}
+      data-selected={selected}
+      data-new={pinned || undefined}
+    >
       <Handle type="target" position={Position.Left} aria-label={`Connect to ${data.title}`} />
       <header className="investigation-board-card-header">
         <span className="investigation-board-card-kind">{kindLabel(data.kind)}</span>
@@ -185,6 +206,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
   const [editingNote, setEditingNote] = useState<{ id: string; text: string } | null>(null)
   const [openCard, setOpenCard] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<string | null>(null)
+  const [openedAt] = useState(() => Date.now())
   const [boardError, setBoardError] = useState<string | null>(null)
   const { screenToFlowPosition } = useReactFlow()
 
@@ -444,37 +466,39 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
       <div className="investigation-board-layout">
         <div className="investigation-board-canvas" ref={canvasRef}>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={(connection) => void onConnect(connection)}
-            onNodeDragStop={(event, node) => void onNodeDragStop(event, node)}
-            nodesDraggable={pendingAction === null}
-            nodesConnectable={pendingAction === null}
-            elementsSelectable={pendingAction === null}
-            deleteKeyCode={pendingAction === null ? ['Backspace', 'Delete'] : null}
-            connectionLineType={ConnectionLineType.Straight}
-            connectionLineStyle={{ stroke: 'var(--seal-burgundy)', strokeWidth: 2.5 }}
-            fitView
-            fitViewOptions={{ padding: 0.18 }}
-            minZoom={0.25}
-            maxZoom={1.5}
-            snapToGrid
-            snapGrid={[20, 20]}
-            aria-label="Shared investigation board canvas"
-          >
-            <Background
-              variant={BackgroundVariant.Dots}
-              color="var(--board-grid-color)"
-              gap={22}
-              size={1}
-            />
-            <Controls showInteractive={false} />
-          </ReactFlow>
+          <BoardOpenedAt value={openedAt}>
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={(connection) => void onConnect(connection)}
+              onNodeDragStop={(event, node) => void onNodeDragStop(event, node)}
+              nodesDraggable={pendingAction === null}
+              nodesConnectable={pendingAction === null}
+              elementsSelectable={pendingAction === null}
+              deleteKeyCode={pendingAction === null ? ['Backspace', 'Delete'] : null}
+              connectionLineType={ConnectionLineType.Straight}
+              connectionLineStyle={{ stroke: 'var(--seal-burgundy)', strokeWidth: 2.5 }}
+              fitView
+              fitViewOptions={{ padding: 0.18 }}
+              minZoom={0.25}
+              maxZoom={1.5}
+              snapToGrid
+              snapGrid={[20, 20]}
+              aria-label="Shared investigation board canvas"
+            >
+              <Background
+                variant={BackgroundVariant.Dots}
+                color="var(--board-grid-color)"
+                gap={22}
+                size={1}
+              />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </BoardOpenedAt>
           {nodes.length === 0 && (
             <p className="investigation-board-empty" role="status">
               The board is empty. Pin an item or add a note to begin.

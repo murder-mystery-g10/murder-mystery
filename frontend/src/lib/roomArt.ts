@@ -1,3 +1,5 @@
+import type { MapObject } from '../contracts/theme-map'
+
 const images = import.meta.glob<string>(
   '../../../themes/**/*.{webp,png,jpg,jpeg,svg,woff,woff2,ttf,otf}',
   {
@@ -37,4 +39,9 @@ export function resolveThemeAsset(
 ): string | undefined {
   if (!path || path.startsWith('/') || path.includes('..')) return undefined
   return themeFiles[`../../../themes/${theme}/${path}`]
+}
+
+/** Objects whose id names a kind of thing, like `library.window` or `library.clock`. */
+export function objectsOfKind(objects: MapObject[] | undefined, kind: string): MapObject[] {
+  return (objects ?? []).filter((object) => object.id.split('.').pop()?.includes(kind))
 }

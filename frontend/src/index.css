@@ -2696,3 +2696,273 @@ body:has(.investigation-detail[open]) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* --- Motion and atmosphere ---------------------------------------------------------------
+   Decorative only. Everything here switches off with the system "reduce motion" setting. */
+
+/* Suspect portraits: breathing, a shake when angry, a cross-fade between emotions. The motion
+   uses the individual `scale` and `translate` properties, so it adds to the centring transform. */
+.interrogation-portrait {
+  transform-origin: 50% 100%;
+  animation:
+    portrait-fade-in 600ms ease-out both,
+    portrait-breathe 4.8s ease-in-out 600ms infinite;
+}
+
+.interrogation-portrait[data-emotion='angry'] {
+  animation:
+    portrait-fade-in 600ms ease-out both,
+    portrait-breathe 3s ease-in-out 600ms infinite,
+    portrait-shake 2.4s linear 600ms infinite;
+}
+
+.interrogation-portrait[data-leaving] {
+  animation: portrait-fade-out 600ms ease-in forwards;
+}
+
+@keyframes portrait-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes portrait-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes portrait-breathe {
+  0%,
+  100% {
+    scale: 1;
+  }
+  45% {
+    scale: 1.008 1.016;
+  }
+}
+
+@keyframes portrait-shake {
+  0%,
+  16%,
+  100% {
+    translate: 0 0;
+  }
+  2% {
+    translate: -0.9% 0;
+  }
+  4% {
+    translate: 0.9% 0.2%;
+  }
+  6% {
+    translate: -0.7% 0;
+  }
+  8% {
+    translate: 0.6% -0.2%;
+  }
+  10% {
+    translate: -0.4% 0;
+  }
+  12% {
+    translate: 0.3% 0;
+  }
+}
+
+/* Rooms: each room fades in, then rain, lamp light and dust play over the picture. */
+.room-view-scene {
+  overflow: hidden;
+  animation: room-enter 500ms ease-out;
+}
+
+@keyframes room-enter {
+  from {
+    opacity: 0;
+    filter: brightness(0.4);
+  }
+}
+
+.room-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The clickable objects stay above the atmosphere layers. */
+.room-view-scene .room-object-zones {
+  z-index: 1;
+}
+
+.room-atmosphere > * {
+  position: absolute;
+  inset: 0;
+}
+
+.room-lamp {
+  background:
+    radial-gradient(ellipse 55% 60% at 32% 30%, var(--brass-glow), transparent 70%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, var(--theme-color-rgba-0-0-0-35) 100%);
+  mix-blend-mode: soft-light;
+  animation: lamp-flicker 7s linear infinite;
+}
+
+@keyframes lamp-flicker {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  8% {
+    opacity: 0.95;
+  }
+  9% {
+    opacity: 0.55;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  37% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.85;
+  }
+  53% {
+    opacity: 0.45;
+  }
+  54% {
+    opacity: 0.8;
+  }
+  55% {
+    opacity: 0.5;
+  }
+  57% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.88;
+  }
+}
+
+.room-dust span {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--theme-color-f7eedb);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--theme-color-e2d2ae) 70%, transparent);
+  opacity: 0;
+  animation-name: dust-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes dust-drift {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  50% {
+    translate: 18px -26px;
+  }
+  80% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    translate: -10px -52px;
+  }
+}
+
+/* Rain only shows through the room's windows: a tilted sheet of streaks, clipped to each window. */
+.room-rain {
+  position: absolute;
+  inset: -30% -10%;
+  /* Darker than the daylight behind the glass, so the streaks show on a bright window. */
+  background-image:
+    radial-gradient(
+      1px 18px at 50% 50%,
+      color-mix(in srgb, var(--theme-color-82909b) 45%, var(--theme-color-rgba-0-0-0-70)),
+      transparent
+    ),
+    radial-gradient(
+      0.8px 12px at 50% 50%,
+      color-mix(in srgb, var(--theme-color-82909b) 35%, var(--theme-color-rgba-0-0-0-50)),
+      transparent
+    );
+  background-size:
+    17px 97px,
+    11px 61px;
+  rotate: 9deg;
+  opacity: 0.9;
+  animation: rain-fall 0.75s linear infinite;
+}
+
+@keyframes rain-fall {
+  to {
+    background-position:
+      0 97px,
+      0 122px;
+  }
+}
+
+/* Board: a card pinned while the board is open drops onto it. */
+.investigation-board-card[data-new] {
+  animation: pin-drop 450ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(1.08) rotate(-2.5deg);
+    box-shadow: 0 22px 30px var(--theme-color-rgba-0-0-0-60);
+  }
+}
+
+/* A found clue turns over like a card. */
+.inspection-clue {
+  animation: clue-flip 650ms ease-out both;
+  backface-visibility: hidden;
+}
+
+.inspection-clue:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.inspection-clue:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+@keyframes clue-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-90deg);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(12deg);
+  }
+  100% {
+    transform: perspective(900px) rotateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* !important: it must also beat the more specific rules, like the angry portrait. */
+  .interrogation-portrait,
+  .room-view-scene,
+  .room-lamp,
+  .investigation-board-card[data-new],
+  .inspection-clue {
+    animation: none !important;
+  }
+
+  /* No cross-fade: the new emotion replaces the old one at once. */
+  .interrogation-portrait[data-leaving],
+  .room-window,
+  .room-dust {
+    display: none;
+  }
+}

@@ -5,7 +5,7 @@ import { useThemeAppearance } from '../lib/themeAppearance'
 import { useGameStore } from '../stores/gameStore'
 import { useConnectionStore } from '../stores/connectionStore'
 import { useLobbyStore } from '../stores/lobbyStore'
-import { SuspectPortrait } from './SuspectPortrait'
+import { PortraitStage } from './PortraitStage'
 
 interface Evidence {
   id: string
@@ -172,8 +172,8 @@ function Interview({
           className="interrogation-scene"
           style={room ? { backgroundImage: `url("${room}")` } : undefined}
         >
-          <SuspectPortrait
-            key={`${suspectId}:${emotion}`}
+          <PortraitStage
+            key={suspectId}
             theme={snapshot.theme}
             archetype={suspect.archetype}
             emotion={emotion}

@@ -30,10 +30,14 @@ export interface ClientToServerEvents {
   'board:remove': (payload: Api.BoardRemove, ack: (response: Api.Ack) => void) => void
   /** Ask a suspect (station only); uses one of the team's questions */
   'interrogation:ask': (payload: Api.Ask, ack: (response: Api.Ack) => void) => void
-  /** Propose the final accusation */
+  /** Propose the final accusation; not while a removal vote is open */
   'accusation:propose': (payload: Api.AccusationChoices, ack: (response: Api.Ack) => void) => void
   /** Accept or reject the proposal */
   'accusation:vote': (payload: Api.VoteAccusation, ack: (response: Api.Ack) => void) => void
+  /** Start a vote to remove a player offline for 60 s; not while an accusation vote is open */
+  'removal:propose': (payload: Api.ProposeRemoval, ack: (response: Api.Ack) => void) => void
+  /** Accept or reject the removal */
+  'removal:vote': (payload: Api.VoteRemoval, ack: (response: Api.Ack) => void) => void
 }
 
 /** Events the server emits. */
@@ -58,4 +62,12 @@ export interface ServerToClientEvents {
   'accusation:state': (payload: Api.AccusationState) => void
   /** Score, correct answers, reveal and missed clues */
   'game:ended': (payload: Api.GameResult) => void
+  /** Fewer than 3 players online; the countdown starts */
+  'game:paused': (payload: Api.GamePaused) => void
+  /** 3 players online again; the game goes on */
+  'game:resumed': (payload: Api.GameResumed) => void
+  /** The pause countdown ended: correct answers, reveal and missed clues */
+  'game:unsolved': (payload: Api.UnsolvedResult) => void
+  /** Removal vote opened, voted, passed, failed or cancelled; a pass also sends new snapshots */
+  'removal:state': (payload: Api.RemovalState) => void
 }

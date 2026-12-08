@@ -660,6 +660,35 @@
       "title": "ClueIcon",
       "type": "string"
     },
+    "ConnectRefused": {
+      "additionalProperties": false,
+      "description": "Data of the `connect_error` the client gets when the handshake is refused.",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/ConnectRefusedReason",
+          "description": "invalid: unknown lobby code or token; removed: a vote removed the player"
+        },
+        "message": {
+          "description": "Shown to the player",
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "title": "ConnectRefused",
+      "type": "object"
+    },
+    "ConnectRefusedReason": {
+      "enum": [
+        "invalid",
+        "removed"
+      ],
+      "title": "ConnectRefusedReason",
+      "type": "string"
+    },
     "CreateLobbyRequest": {
       "additionalProperties": false,
       "properties": {
@@ -721,6 +750,23 @@
       "title": "EnterRoom",
       "type": "object"
     },
+    "GamePaused": {
+      "additionalProperties": false,
+      "description": "Fewer than 3 players online: no exploring, no questions, no votes until resumed.",
+      "properties": {
+        "ends_at": {
+          "description": "When the game ends as unsolved; the scoring timer is stopped until then",
+          "format": "date-time",
+          "title": "Ends At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ends_at"
+      ],
+      "title": "GamePaused",
+      "type": "object"
+    },
     "GameResult": {
       "additionalProperties": false,
       "properties": {
@@ -753,6 +799,13 @@
         "missed_clues"
       ],
       "title": "GameResult",
+      "type": "object"
+    },
+    "GameResumed": {
+      "additionalProperties": false,
+      "description": "Empty payload. 3 players are online again; the scoring timer runs again.",
+      "properties": {},
+      "title": "GameResumed",
       "type": "object"
     },
     "GameSnapshot": {
@@ -829,6 +882,18 @@
           ],
           "default": null
         },
+        "removal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemovalVote"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The open removal vote"
+        },
         "result": {
           "anyOf": [
             {
@@ -839,6 +904,18 @@
             }
           ],
           "default": null
+        },
+        "unsolved": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsolvedResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the game ended unsolved after a pause"
         }
       },
       "required": [
@@ -1110,6 +1187,20 @@
             }
           ],
           "default": null
+        },
+        "pause_ends_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set only while the game is paused: when it ends as unsolved",
+          "title": "Pause Ends At"
         }
       },
       "required": [
@@ -1222,11 +1313,32 @@
           "type": "string"
         },
         "is_host": {
+          "description": "Passes to the next online player when the host leaves",
           "title": "Is Host",
           "type": "boolean"
         },
         "connected": {
           "title": "Connected",
+          "type": "boolean"
+        },
+        "offline_since": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the player went offline; null while connected",
+          "title": "Offline Since"
+        },
+        "removed": {
+          "default": false,
+          "description": "Removed by a vote; can no longer rejoin the game",
+          "title": "Removed",
           "type": "boolean"
         },
         "location": {
@@ -1287,6 +1399,24 @@
       "title": "PresenceUpdate",
       "type": "object"
     },
+    "ProposeRemoval": {
+      "additionalProperties": false,
+      "description": "Start a vote to remove a player who has been offline for at least 60 s.",
+      "properties": {
+        "player": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Player",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player"
+      ],
+      "title": "ProposeRemoval",
+      "type": "object"
+    },
     "ReadinessResponse": {
       "additionalProperties": false,
       "description": "Response of the backend's GET /api/health/ready; HTTP 503 when a dependency is down.",
@@ -1305,6 +1435,96 @@
         "ai_service"
       ],
       "title": "ReadinessResponse",
+      "type": "object"
+    },
+    "RemovalState": {
+      "additionalProperties": false,
+      "properties": {
+        "vote": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemovalVote"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The open vote, or the one that just ended (see status); null: no vote"
+        }
+      },
+      "required": [
+        "vote"
+      ],
+      "title": "RemovalState",
+      "type": "object"
+    },
+    "RemovalStatus": {
+      "enum": [
+        "pending",
+        "passed",
+        "failed",
+        "cancelled"
+      ],
+      "title": "RemovalStatus",
+      "type": "string"
+    },
+    "RemovalVote": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Target",
+          "type": "string"
+        },
+        "proposed_by": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Proposed By",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RemovalStatus",
+          "description": "cancelled: the target reconnected before the vote passed"
+        },
+        "votes": {
+          "description": "Player id -> accepted; only online players vote",
+          "patternProperties": {
+            "^[A-Za-z0-9_.-]+$": {
+              "type": "boolean"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": "Votes",
+          "type": "object"
+        },
+        "needed": {
+          "description": "Yes votes needed: a majority of the online players, the target excluded",
+          "title": "Needed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "proposed_by",
+        "status",
+        "votes",
+        "needed"
+      ],
+      "title": "RemovalVote",
       "type": "object"
     },
     "RoomAccess": {
@@ -1404,6 +1624,7 @@
           "type": "integer"
         },
         "elapsed_seconds": {
+          "description": "Time played; paused time does not count",
           "title": "Elapsed Seconds",
           "type": "integer"
         }
@@ -1458,7 +1679,7 @@
     },
     "StartGame": {
       "additionalProperties": false,
-      "description": "Empty payload. Host only; needs the case's player count, or solo mode.",
+      "description": "Empty payload. Host only; needs 3 to 6 players, or solo mode.",
       "properties": {},
       "title": "StartGame",
       "type": "object"
@@ -1641,6 +1862,39 @@
       "title": "UnlockRoom",
       "type": "object"
     },
+    "UnsolvedResult": {
+      "additionalProperties": false,
+      "description": "The pause countdown ended: the game ends as unsolved and shows the reveal.",
+      "properties": {
+        "correct": {
+          "$ref": "#/$defs/AccusationChoices"
+        },
+        "reveal": {
+          "title": "Reveal",
+          "type": "string"
+        },
+        "missed_clues": {
+          "items": {
+            "$ref": "#/$defs/MissedClue"
+          },
+          "title": "Missed Clues",
+          "type": "array"
+        },
+        "elapsed_seconds": {
+          "description": "Time played; paused time does not count",
+          "title": "Elapsed Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "correct",
+        "reveal",
+        "missed_clues",
+        "elapsed_seconds"
+      ],
+      "title": "UnsolvedResult",
+      "type": "object"
+    },
     "VoteAccusation": {
       "additionalProperties": false,
       "properties": {
@@ -1661,6 +1915,28 @@
         "accept"
       ],
       "title": "VoteAccusation",
+      "type": "object"
+    },
+    "VoteRemoval": {
+      "additionalProperties": false,
+      "properties": {
+        "vote": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Vote",
+          "type": "string"
+        },
+        "accept": {
+          "title": "Accept",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "vote",
+        "accept"
+      ],
+      "title": "VoteRemoval",
       "type": "object"
     }
   },

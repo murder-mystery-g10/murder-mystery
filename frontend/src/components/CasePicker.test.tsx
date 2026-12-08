@@ -30,6 +30,9 @@ describe('CasePicker', () => {
     expect(screen.getByText('The Last Tick')).toBeInTheDocument()
     expect(screen.getByText('Normal')).toBeInTheDocument()
     expect(screen.getByText('Easy')).toBeInTheDocument()
+    expect(screen.getByText('4 players required')).toBeVisible()
+    expect(screen.getByText('3 players required')).toBeVisible()
+    expect(screen.getByText(mockCases[1].summary)).toBeVisible()
   })
 
   it('allows host to select a case', () => {

@@ -4,6 +4,7 @@ import { AccusationDialog } from '../components/AccusationDialog'
 import { CasePicker } from '../components/CasePicker'
 import { DevBanner } from '../components/DevBanner'
 import { EndScreen } from '../components/EndScreen'
+import { KickPlayerDialog } from '../components/KickPlayerDialog'
 import { LobbyCodeBadge } from '../components/LobbyCodeBadge'
 import { Navbar } from '../components/Navbar'
 import { PlayerList } from '../components/PlayerList'
@@ -11,6 +12,8 @@ import { RoomView } from '../components/RoomView'
 import { useGameStore } from '../stores/gameStore'
 import { useCanStartGame, useIsHost, useLobbyStore } from '../stores/lobbyStore'
 import { isMockMode } from '../lib/mock'
+import { canRequestLobbyKick, KICK_UNAVAILABLE } from '../lib/lobbyKick'
+import { useConnectionStore } from '../stores/connectionStore'
 
 export function LobbyPage() {
   const { code } = useParams<{ code: string }>()
@@ -26,15 +29,26 @@ export function LobbyPage() {
   const joinLobby = useLobbyStore((s) => s.joinLobby)
   const resumeLobby = useLobbyStore((s) => s.resumeLobby)
   const leaveLobby = useLobbyStore((s) => s.leaveLobby)
+  const kickPlayer = useLobbyStore((s) => s.kickPlayer)
+  const connectedLobbyCode = useConnectionStore((s) => s.lobbyCode)
   const gameResult = useGameStore((s) => s.gameResult)
   const accusation = useGameStore((s) => s.accusation)
   const you = useGameStore((s) => s.snapshot?.you)
   const openAccusationModal = useGameStore((s) => s.openAccusationModal)
 
   const [directJoinName, setDirectJoinName] = useState('')
+  const [kickTargetId, setKickTargetId] = useState<string | null>(null)
+  const [kickNotice, setKickNotice] = useState('')
 
   const isHost = useIsHost()
   const { canStart, reason } = useCanStartGame()
+  const stale = Boolean(lobby && !isMockMode() && connectedLobbyCode !== lobby.code)
+  const kickTarget =
+    isHost &&
+    lobby?.status === 'waiting' &&
+    lobby.players.find((player) => player.id === kickTargetId && player.id !== session?.player_id)
+
+  if (kickTargetId && !kickTarget) setKickTargetId(null)
 
   // Load the case library only once the player is in a lobby.
   const inLobby = lobby !== null
@@ -232,6 +246,29 @@ export function LobbyPage() {
           </div>
         )}
 
+        {stale && (
+          <p role="status" className="dispatch-alert">
+            Connection to the lobby is unavailable. The roster and case may be out of date.
+          </p>
+        )}
+        {kickNotice && (
+          <p role="status" className="dispatch-alert">
+            {kickNotice}
+          </p>
+        )}
+        {kickTarget && (
+          <KickPlayerDialog
+            key={kickTarget.id}
+            playerName={kickTarget.name}
+            onCancel={() => setKickTargetId(null)}
+            onConfirm={() => kickPlayer(kickTarget.id)}
+            onSuccess={() => {
+              setKickTargetId(null)
+              setKickNotice(`${kickTarget.name} was removed from the lobby.`)
+            }}
+          />
+        )}
+
         <div className="desk-topbar">
           <div className="desk-case-ident">
             <div className="case-bulletin-tag">CRIMINAL CASE FILE • TASK FORCE SUMMONS</div>
@@ -251,7 +288,17 @@ export function LobbyPage() {
             <PlayerList
               players={lobby.players}
               currentUserId={session?.player_id}
-              requiredCount={lobby.case?.player_count}
+              requiredCount={lobby.solo ? undefined : lobby.case?.player_count}
+              isReady={canStart}
+              onKick={
+                isHost
+                  ? (player) => {
+                      setKickNotice('')
+                      setKickTargetId(player.id)
+                    }
+                  : undefined
+              }
+              kickUnavailable={!canRequestLobbyKick() ? KICK_UNAVAILABLE : undefined}
             />
           </aside>
 
@@ -261,7 +308,7 @@ export function LobbyPage() {
               cases={cases}
               selectedCaseId={lobby.case?.case_id}
               isHost={isHost}
-              isLoading={isLoading}
+              isLoading={isLoading || stale}
               onSelectCase={selectCase}
             />
           </section>
@@ -271,12 +318,14 @@ export function LobbyPage() {
         <footer className="dispatch-order-bar">
           <div className="dispatch-order-status">
             {isHost ? (
-              canStart ? (
+              !stale && canStart ? (
                 <span className="order-ready-status">
                   ✓ All conditions are met. The lead investigator can order the team to the manor.
                 </span>
               ) : (
-                <span className="order-waiting-status">{reason}</span>
+                <span className="order-waiting-status">
+                  {stale ? 'Reconnect to the lobby to start.' : reason}
+                </span>
               )
             ) : (
               <span className="order-guest-status">
@@ -290,9 +339,13 @@ export function LobbyPage() {
             <button
               type="button"
               className="btn-order btn-order-primary"
-              disabled={!canStart || isLoading}
+              disabled={!canStart || isLoading || stale}
               onClick={startGame}
-              title={reason ?? 'Give the order to begin the investigation'}
+              title={
+                stale
+                  ? 'Reconnect to the lobby to start.'
+                  : (reason ?? 'Give the order to begin the investigation')
+              }
             >
               {isLoading ? 'Issuing the order...' : 'Start investigation'}
             </button>

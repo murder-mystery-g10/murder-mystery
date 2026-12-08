@@ -6,6 +6,7 @@ import {
   joinLobby as apiJoinLobby,
 } from '../lib/api'
 import { isMockMode } from '../lib/mock'
+import { requestLobbyKick } from '../lib/lobbyKick'
 import {
   connectLobbySocket,
   disconnectLobbySocket,
@@ -50,6 +51,8 @@ export interface LobbyStoreState {
   loadCases: () => Promise<void>
   selectCase: (caseId: string) => Promise<void>
   startGame: () => Promise<void>
+  kickPlayer: (playerId: string) => Promise<void>
+  confirmPlayerRemoval: (lobbyCode: string, playerId: string) => void
   leaveLobby: () => void
   resumeLobby: () => void
   clearError: () => void
@@ -68,7 +71,7 @@ function setupSocketListener(
   socketListenerRegistered = true
 
   socket.on('lobby:state', (updatedState: LobbyState) => {
-    set(() => ({ lobby: updatedState }))
+    set((state) => (state.session?.lobby_code === updatedState.code ? { lobby: updatedState } : {}))
   })
 
   socket.on('connect_error', (err: Error) => {
@@ -100,7 +103,7 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
           id: session.player_id,
           name: playerName.trim(),
           is_host: true,
-          connected: true,
+          connected: isMockMode(),
           location: null,
         }
 
@@ -151,7 +154,7 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
           id: session.player_id,
           name: playerName.trim(),
           is_host: false,
-          connected: true,
+          connected: isMockMode(),
           location: null,
         }
 
@@ -224,10 +227,10 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
           throw new Error(ack.error ?? 'Could not select the case.')
         }
 
-        // Update local state (in case server has not emitted lobby:state yet)
+        // Live clients receive the canonical selection in lobby:state.
         set((state) => ({
           isLoading: false,
-          lobby: state.lobby ? { ...state.lobby, case: chosenCase } : null,
+          lobby: isMockMode() && state.lobby ? { ...state.lobby, case: chosenCase } : state.lobby,
         }))
       } catch (err: unknown) {
         set({
@@ -259,6 +262,39 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
           error: err instanceof Error ? err.message : 'Could not start the game.',
         })
       }
+    },
+
+    kickPlayer: async (playerId) => {
+      const { lobby, session } = get()
+      if (
+        !session ||
+        lobby?.code !== session.lobby_code ||
+        lobby.status !== 'waiting' ||
+        playerId === session.player_id ||
+        !lobby.players.some((player) => player.id === session.player_id && player.is_host) ||
+        !lobby.players.some((player) => player.id === playerId)
+      ) {
+        throw new Error('You cannot remove this player.')
+      }
+
+      await requestLobbyKick(playerId)
+
+      // Live rosters are replaced only by the server's lobby:state broadcast.
+      const current = get().lobby
+      if (isMockMode() && get().session === session && current?.status === 'waiting') {
+        get().setLobbyState({
+          ...current,
+          players: current.players.filter((player) => player.id !== playerId),
+        })
+      }
+    },
+
+    // Call once the server confirms the removal of this identity.
+    confirmPlayerRemoval: (lobbyCode, playerId) => {
+      const { session } = get()
+      if (session?.lobby_code !== lobbyCode || session.player_id !== playerId) return
+      get().leaveLobby()
+      set({ error: 'You were removed from this lobby by the host.', isLoading: false })
     },
 
     resumeLobby: () => {
@@ -333,18 +369,20 @@ export function useIsHost(): boolean {
 /** Helper hook to check if game can be started */
 export function useCanStartGame(): { canStart: boolean; reason: string | null } {
   const lobby = useLobbyStore((s) => s.lobby)
-  if (!lobby) {
+  if (lobby?.status !== 'waiting') {
     return { canStart: false, reason: 'There is no active lobby.' }
   }
   if (!lobby.case) {
     return { canStart: false, reason: 'Choose a case before starting.' }
   }
-  const needed = lobby.case.player_count
+  if (lobby.solo) return { canStart: true, reason: null }
+
+  const needed = Math.max(3, lobby.case.player_count)
   const current = lobby.players.length
-  if (current < needed) {
+  if (current !== needed) {
     return {
       canStart: false,
-      reason: `This case needs ${needed} detectives (${current}/${needed} present).`,
+      reason: `This case needs exactly ${needed} registered players (${current} registered).`,
     }
   }
   return { canStart: true, reason: null }

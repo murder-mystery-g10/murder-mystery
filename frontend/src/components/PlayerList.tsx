@@ -1,13 +1,24 @@
+import { useId } from 'react'
 import type { Player } from '../contracts/game-api'
 
 interface PlayerListProps {
   players: Player[]
   currentUserId?: string
   requiredCount?: number
+  isReady?: boolean
+  onKick?: (player: Player) => void
+  kickUnavailable?: string
 }
 
-export function PlayerList({ players, currentUserId, requiredCount = 4 }: PlayerListProps) {
-  const isFull = players.length >= requiredCount
+export function PlayerList({
+  players,
+  currentUserId,
+  requiredCount,
+  isReady = false,
+  onKick,
+  kickUnavailable,
+}: PlayerListProps) {
+  const kickHintId = useId()
 
   return (
     <div className="roster-panel">
@@ -18,9 +29,10 @@ export function PlayerList({ players, currentUserId, requiredCount = 4 }: Player
         </div>
         <div className="roster-tally">
           <span className="roster-tally-numbers">
-            {players.length}/{requiredCount}
+            {players.length}
+            {requiredCount !== undefined && `/${requiredCount}`}
           </span>
-          <span className="roster-tally-label">{isFull ? 'Complete' : 'Waiting'}</span>
+          <span className="roster-tally-label">{isReady ? 'Ready' : 'Registered'}</span>
         </div>
       </div>
 
@@ -35,8 +47,7 @@ export function PlayerList({ players, currentUserId, requiredCount = 4 }: Player
                 <span className="roster-row-index">0{idx + 1}</span>
                 <span
                   className={`presence-pip ${player.connected ? 'presence-pip-on' : 'presence-pip-off'}`}
-                  title={player.connected ? 'Present at the station' : 'Disconnected'}
-                  aria-label={player.connected ? 'Connected' : 'Disconnected'}
+                  aria-hidden="true"
                 />
                 <div className="roster-names">
                   <span className="roster-name">
@@ -44,28 +55,35 @@ export function PlayerList({ players, currentUserId, requiredCount = 4 }: Player
                     {isYou && <span className="roster-you-mark"> (You)</span>}
                   </span>
                   <span className="roster-assignment">
-                    {player.is_host ? 'Lead investigator' : 'Investigating officer'}
+                    {player.connected ? 'Online' : 'Offline'}
                   </span>
                 </div>
               </div>
 
               <div className="roster-row-right">
                 {player.is_host && <span className="badge-host-stamp">Host</span>}
+                {onKick && currentUserId && !isYou && (
+                  <button
+                    type="button"
+                    className="btn-order btn-order-secondary roster-kick"
+                    aria-label={`Kick ${player.name}`}
+                    aria-describedby={kickUnavailable ? kickHintId : undefined}
+                    disabled={Boolean(kickUnavailable)}
+                    onClick={() => onKick(player)}
+                  >
+                    Kick
+                  </button>
+                )}
               </div>
             </li>
           )
         })}
       </ul>
 
-      {!isFull ? (
-        <div className="roster-footer-note">
-          The manor is under guard. <strong>{requiredCount} detectives</strong> are needed to search
-          the six rooms and question the suspects.
-        </div>
-      ) : (
-        <div className="roster-footer-ready">
-          ✓ All {requiredCount} officers are present. You can begin the investigation at the manor.
-        </div>
+      {onKick && kickUnavailable && players.some((player) => player.id !== currentUserId) && (
+        <p id={kickHintId} className="roster-footer-note">
+          {kickUnavailable}
+        </p>
       )}
     </div>
   )

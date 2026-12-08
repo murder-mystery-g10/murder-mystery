@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import themeMap from '../../../themes/conac/map.json'
 import type { Ack, ClueCard, InspectAck } from '../contracts/game-api'
+import * as lobbyKick from '../lib/lobbyKick'
 import { emitEnterRoom, emitInspectObject, emitUnlockRoom, socket } from '../lib/socket'
+import { useConnectionStore } from '../stores/connectionStore'
 import { useGameStore } from '../stores/gameStore'
 import { useLobbyStore } from '../stores/lobbyStore'
 import { GAME_RESULT, makeSnapshot } from '../test/fixtures'
@@ -36,6 +38,7 @@ describe('LobbyPage', () => {
       this.open = false
     }
     useLobbyStore.getState().leaveLobby()
+    useConnectionStore.getState().setConnected(false)
     useLobbyStore.setState({ cases: [] })
     useGameStore.getState().reset()
     vi.mocked(emitEnterRoom).mockReset()
@@ -105,9 +108,125 @@ describe('LobbyPage', () => {
     expect(useLobbyStore.getState().session).toBeNull()
   })
 
+  it('restores a waiting lobby and applies case, presence and host changes from snapshots', () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    vi.spyOn(socket, 'connect').mockReturnValue(socket)
+    const join = vi.spyOn(useLobbyStore.getState(), 'joinLobby')
+    const game = makeSnapshot()
+    const waiting = { ...game.lobby, status: 'waiting' as const }
+    const host = { ...waiting.players[0], id: game.you, is_host: true, connected: true }
+    const guest = {
+      ...host,
+      id: 'guest',
+      name: 'Detective Guest',
+      is_host: false,
+      connected: false,
+    }
+    const session = { lobby_code: waiting.code, player_id: host.id, player_token: 'saved-token' }
+    useLobbyStore.setState({ session, cases: [waiting.case!] })
+    sessionStorage.setItem('mm_lobby_session', JSON.stringify(session))
+    const broadcast = (lobby: typeof waiting) => {
+      act(() => {
+        for (const listener of socket.listeners('lobby:state')) listener(lobby)
+      })
+    }
+
+    renderLobby(waiting.code)
+    act(() => useConnectionStore.getState().setConnected(true, waiting.code))
+    broadcast({ ...waiting, case: null, players: [host, guest] })
+    expect(screen.getByText('Offline')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Kick Detective Guest' })).toBeDisabled()
+    expect(screen.getByText(lobbyKick.KICK_UNAVAILABLE)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start investigation' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: new RegExp(waiting.case!.title) }),
+    ).toBeInTheDocument()
+
+    broadcast({
+      ...waiting,
+      players: [
+        { ...host, is_host: false },
+        { ...guest, is_host: true, connected: true },
+      ],
+    })
+    const guestRow = screen.getByText(guest.name).closest('li')!
+    expect(within(guestRow).getByText('Host')).toBeVisible()
+    expect(within(guestRow).getByText('Online')).toBeVisible()
+    expect(screen.getByText(/Case Selected/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Kick|Start investigation/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(waiting.case!.title) })).toBeNull()
+
+    broadcast({ ...waiting, players: [host, guest] })
+    expect(screen.getByRole('button', { name: 'Kick Detective Guest' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Start investigation' })).toBeInTheDocument()
+    expect(join).not.toHaveBeenCalled()
+    expect(useLobbyStore.getState().session).toEqual(session)
+
+    act(() => {
+      for (const listener of socket.listeners('disconnect')) listener('transport close')
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('may be out of date')
+    expect(sessionStorage.getItem('mm_lobby_session')).toBe(JSON.stringify(session))
+    act(() => useLobbyStore.getState().confirmPlayerRemoval(waiting.code, 'guest'))
+    expect(useLobbyStore.getState().session).toEqual(session)
+    act(() => useLobbyStore.getState().confirmPlayerRemoval(waiting.code, host.id))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'You were removed from this lobby by the host.',
+    )
+    expect(screen.getByRole('button', { name: 'Enter lobby' })).toBeVisible()
+    expect(sessionStorage.getItem('mm_lobby_session')).toBeNull()
+    expect(useLobbyStore.getState().session).toBeNull()
+    expect(useLobbyStore.getState().lobby).toBeNull()
+  })
+
   describe('in mock mode', () => {
     beforeEach(() => {
       vi.stubEnv('VITE_USE_MOCK', 'true')
+    })
+
+    it('confirms, cancels and retries a kick without submitting duplicates', async () => {
+      await useLobbyStore.getState().createLobby('Host Detective')
+      useLobbyStore.getState().simulateAddPlayer('Detective Guest')
+      const lobby = useLobbyStore.getState().lobby!
+      const guest = lobby.players[1]
+      useLobbyStore.getState().setLobbyState({
+        ...lobby,
+        players: [lobby.players[0], { ...guest, connected: false }],
+      })
+      const request = vi.spyOn(lobbyKick, 'requestLobbyKick')
+      let rejectKick!: (reason: Error) => void
+      request.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectKick = reject
+          }),
+      )
+      renderLobby(lobby.code)
+      expect(screen.queryByRole('button', { name: 'Kick Host Detective' })).toBeNull()
+      const kick = screen.getByRole('button', { name: 'Kick Detective Guest' })
+      fireEvent.click(kick)
+      expect(screen.getByRole('dialog', { name: 'Kick Detective Guest?' })).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(request).not.toHaveBeenCalled()
+      fireEvent.click(kick)
+      const confirm = screen.getByRole('button', { name: 'Confirm kick' })
+      fireEvent.click(confirm)
+      fireEvent.click(confirm)
+      expect(confirm).toBeDisabled()
+      expect(screen.getByRole('status')).toHaveTextContent('Removing Detective Guest')
+      expect(request).toHaveBeenCalledExactlyOnceWith(guest.id)
+      await act(async () => rejectKick(new Error('The removal was refused.')))
+      expect(screen.getByRole('alert')).toHaveTextContent('The removal was refused.')
+      expect(
+        within(screen.getByRole('list', { name: 'Detective list' })).getByText(guest.name),
+      ).toBeVisible()
+      fireEvent.click(confirm)
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByRole('status')).toHaveTextContent('Detective Guest was removed')
+      expect(useLobbyStore.getState().lobby?.players.map((player) => player.id)).toEqual([
+        lobby.players[0].id,
+      ])
     })
 
     it('renders the lobby room with code badge, detectives and the mock banner', async () => {

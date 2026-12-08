@@ -1,6 +1,8 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { socket } from '../lib/socket'
+import * as lobbyKick from '../lib/lobbyKick'
+import { makeSnapshot } from '../test/fixtures'
 import { useCanStartGame, useIsHost, useLobbyStore } from './lobbyStore'
 
 describe('lobbyStore', () => {
@@ -13,6 +15,35 @@ describe('lobbyStore', () => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it.each([
+    [3, 2, false, false],
+    [3, 3, false, true],
+    [3, 4, false, false],
+    [4, 3, false, false],
+    [4, 4, false, true],
+    [4, 5, false, false],
+    [null, 4, false, false],
+    [4, 1, true, true],
+    [null, 1, true, false],
+  ])('checks Start for case size %s, roster %s and solo %s', (required, count, solo, ready) => {
+    const snapshot = makeSnapshot()
+    const players = Array.from({ length: count }, (_, index) => ({
+      ...snapshot.lobby.players[0],
+      id: String(index),
+      connected: index === 0,
+    }))
+    useLobbyStore.getState().setLobbyState({
+      ...snapshot.lobby,
+      status: 'waiting',
+      solo,
+      players,
+      case: required === null ? null : { ...snapshot.lobby.case!, player_count: required },
+    })
+    const { result } = renderHook(useCanStartGame)
+    expect(result.current.canStart).toBe(ready)
+    expect(result.current.reason === null).toBe(ready)
   })
 
   describe('in mock mode', () => {
@@ -60,7 +91,9 @@ describe('lobbyStore', () => {
 
       const { result, rerender } = renderHook(() => useCanStartGame())
       expect(result.current.canStart).toBe(false)
-      expect(result.current.reason).toBe('This case needs 4 detectives (1/4 present).')
+      expect(result.current.reason).toBe(
+        'This case needs exactly 4 registered players (1 registered).',
+      )
 
       useLobbyStore.getState().simulateAddPlayer('P2')
       useLobbyStore.getState().simulateAddPlayer('P3')
@@ -85,6 +118,28 @@ describe('lobbyStore', () => {
     beforeEach(() => {
       vi.stubEnv('VITE_USE_MOCK', 'false')
       vi.spyOn(socket, 'connect').mockReturnValue(socket)
+    })
+
+    it('updates the live roster only from an authoritative lobby snapshot', async () => {
+      const { lobby, you } = makeSnapshot()
+      const waiting = { ...lobby, status: 'waiting' as const }
+      const guest = waiting.players[1]
+      useLobbyStore.setState({
+        lobby: waiting,
+        session: { lobby_code: lobby.code, player_id: you, player_token: 'host-token' },
+      })
+      const kick = useLobbyStore.getState().kickPlayer
+      await expect(kick(you)).rejects.toThrow('You cannot remove this player.')
+      await expect(kick(guest.id)).rejects.toThrow(lobbyKick.KICK_UNAVAILABLE)
+      const request = vi.spyOn(lobbyKick, 'requestLobbyKick').mockResolvedValue(undefined)
+      await kick(guest.id)
+      expect(request).toHaveBeenCalledExactlyOnceWith(guest.id)
+      expect(useLobbyStore.getState().lobby?.players).toEqual(waiting.players)
+
+      for (const listener of socket.listeners('lobby:state')) {
+        listener({ ...waiting, players: [waiting.players[0]] })
+      }
+      expect(useLobbyStore.getState().lobby?.players).toEqual([waiting.players[0]])
     })
 
     it('creates a lobby from the backend session and connects the socket', async () => {

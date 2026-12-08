@@ -45,6 +45,8 @@ class CaseSummary(Schema):
     title: str
     difficulty: Difficulty
     player_count: int
+    min_players: int = Field(default=3, description="Fewest players the case can start with")
+    max_players: int = Field(default=6, description="Most players the case can start with")
     summary: str
 
 

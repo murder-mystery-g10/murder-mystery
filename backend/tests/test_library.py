@@ -1,15 +1,21 @@
 """Case library checks that need no database or AI service (CI has neither)."""
 
+import json
 import logging
+import uuid
 from pathlib import Path
 
 import httpx
 import pytest
 
+from backend import interrogation, lobby
 from backend.library import load_library_in_background, read_cases, validated_cases
+from backend.models import CaseRecord, CaseSource, Player
 from shared_schemas.ai_api import Severity, ValidateRequest, ValidationIssue, ValidationReport
+from shared_schemas.case import Case, Difficulty
 
 CASES_DIR = Path(__file__).parents[2] / "cases"
+QUESTIONS = {Difficulty.EASY: 8, Difficulty.NORMAL: 6, Difficulty.HARD: 4}
 
 
 @pytest.fixture
@@ -64,3 +70,57 @@ async def test_loading_gives_up_when_the_ai_service_stays_down(
         await load_library_in_background(None, client, CASES_DIR, attempts=3, delay=0)
     assert client.calls == 3
     assert "gave up after 3 attempts" in caplog.text
+
+
+def _three_cases(folder: Path) -> Path:
+    base = json.loads((CASES_DIR / "vornicu_1926.json").read_text(encoding="utf-8"))
+    for difficulty, questions in QUESTIONS.items():
+        data = base | {
+            "case_id": f"vornicu_{difficulty}",
+            "title": f"Vornicu {difficulty}",
+            "difficulty": difficulty,
+            "questions_per_suspect": questions,
+        }
+        (folder / f"vornicu_{difficulty}.json").write_text(json.dumps(data), encoding="utf-8")
+    return folder
+
+
+def _record(case: Case) -> CaseRecord:
+    return CaseRecord(
+        id=case.case_id,
+        title=case.title,
+        theme=case.theme,
+        difficulty=case.difficulty,
+        player_count=case.player_count,
+        source=CaseSource.LIBRARY,
+        data=case.model_dump(mode="json"),
+    )
+
+
+@pytest.mark.anyio
+async def test_three_cases_load_and_can_be_started(tmp_path: Path) -> None:
+    cases = await validated_cases(read_cases(_three_cases(tmp_path)), FakeAIClient())
+    assert sorted(case.case_id for case in cases) == [
+        "vornicu_easy",
+        "vornicu_hard",
+        "vornicu_normal",
+    ]
+    for case in cases:
+        players = [Player(id=uuid.uuid4(), name=f"P{i}") for i in range(case.player_count)]
+        assert None not in lobby.assign_slots(case, players, solo=False)
+
+
+def test_question_limits_follow_the_case(tmp_path: Path) -> None:
+    for case in read_cases(_three_cases(tmp_path)):
+        limit = QUESTIONS[case.difficulty]
+        assert case.questions_per_suspect == limit
+        assert interrogation.questions_left(case, 0) == limit
+        assert interrogation.questions_left(case, limit - 1) == 1
+        assert interrogation.questions_left(case, limit) == 0
+
+
+def test_the_case_list_has_difficulty_and_player_range(tmp_path: Path) -> None:
+    for case in read_cases(_three_cases(tmp_path)):
+        summary = lobby.case_summary(_record(case))
+        assert summary.difficulty == case.difficulty
+        assert (summary.min_players, summary.max_players) == (case.player_count, case.player_count)

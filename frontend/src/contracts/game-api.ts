@@ -90,6 +90,14 @@ export type Title1 = string
  */
 export type Difficulty = 'easy' | 'normal' | 'hard'
 export type PlayerCount = number
+/**
+ * Fewest players the case can start with
+ */
+export type MinPlayers = number
+/**
+ * Most players the case can start with
+ */
+export type MaxPlayers = number
 export type Summary1 = string
 export type PlayerName = string
 /**
@@ -425,6 +433,8 @@ export interface CaseSummary {
   title: Title1
   difficulty: Difficulty
   player_count: PlayerCount
+  min_players?: MinPlayers
+  max_players?: MaxPlayers
   summary: Summary1
 }
 /**

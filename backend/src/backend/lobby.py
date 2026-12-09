@@ -80,6 +80,8 @@ def case_summary(record: CaseRecord) -> CaseSummary:
         title=record.title,
         difficulty=record.difficulty,
         player_count=record.player_count,
+        min_players=record.player_count,
+        max_players=record.player_count,
         summary=record.data["briefing"]["summary"],
     )
 

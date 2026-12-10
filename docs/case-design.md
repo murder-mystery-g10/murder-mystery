@@ -50,6 +50,24 @@ room turns the investigation into pixel hunting.
 | `normal` | As in the tables above | 6 |
 | `hard` | 2 false leads per innocent; key testimonies only after the suspect admits their secret | 4 |
 
+The host picks the difficulty in the lobby, so one case file holds the content of every level.
+Content for the higher levels only is marked in the file:
+
+- `from_difficulty` on a clue or a deflection: it only exists from that level up (e.g. the second
+  false lead per innocent is `"from_difficulty": "hard"`). A clue that opens a lock must exist on
+  every level. An object can have both an object text and a hard-only clue: the clue replaces the
+  text on hard.
+- `gated_from` on a testimony: from that level up, the suspect shares it only after their first
+  break stage.
+
+`case_for_difficulty` (in `shared_schemas.case`) gives the case as played on one level, with the
+questions per suspect, code hints and score time limits from `DIFFICULTY_SETTINGS`. `/validate`
+checks every level and names the levels an issue is on (e.g. `hard: F clues: 3, need at least 6`).
+
+A suspect's `portrait` is the path of their portrait set in the theme folder, with an `{emotion}`
+placeholder (`portraits/ana_muresan/ana_muresan_{emotion}.webp`); without it the theme's portrait
+for the archetype is used.
+
 ## Room distribution
 
 Each player can enter 3 of the 6 rooms, each room is open to exactly 2 players, and every pair of

@@ -86,7 +86,7 @@ async def load_board(db: AsyncSession, lobby_id: uuid.UUID, case: Case | None = 
 async def _lobby_case(db: AsyncSession, lobby_id: uuid.UUID) -> Case | None:
     lobby = await db.get(Lobby, lobby_id)
     record = await db.get(CaseRecord, lobby.case_id) if lobby and lobby.case_id else None
-    return Case.model_validate(record.data) if record else None
+    return record.game_case() if record else None
 
 
 def _pinned_clue(case: Case | None, item: BoardItem) -> ClueCard | None:

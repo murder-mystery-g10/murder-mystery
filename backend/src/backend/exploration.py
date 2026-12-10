@@ -53,7 +53,7 @@ async def load_game(db: AsyncSession, player: Player, *, finished: bool = False)
     record = await db.get(CaseRecord, lobby.case_id)
     if record is None:
         raise ExplorationError("The game is not in progress.")
-    return Game(lobby=lobby, case=Case.model_validate(record.data))
+    return Game(lobby=lobby, case=record.game_case())
 
 
 def player_rooms(game: Game, player: Player) -> set[str]:

@@ -7,10 +7,10 @@ from fastapi.testclient import TestClient
 from ai_service.config import Settings, get_settings
 from ai_service.main import app
 from ai_service.validation import build_validation_report
-from shared_schemas.case import Case, ClueType, Pillar
+from shared_schemas.case import Case, ClueType, Difficulty, Pillar
 
 ROOT = Path(__file__).parents[2]
-CASE_DATA = json.loads((ROOT / "cases" / "vornicu_1926.json").read_text())
+CASE_DATA = json.loads((ROOT / "cases" / "vornicu_1926.json").read_text(encoding="utf-8"))
 AUTH = {"X-Internal-Key": "test-key"}
 
 
@@ -46,7 +46,9 @@ def test_validate_route_returns_report(case: Case) -> None:
 
 
 def test_clue_count_rule_detects_too_few_context_clues(case: Case) -> None:
-    case.clues = [clue for clue in case.clues if clue.type != ClueType.CONTEXT]
+    for clue in case.clues:
+        if clue.type == ClueType.CONTEXT:
+            clue.type = ClueType.ELIMINATION
 
     assert "clue_counts" in _issue_rules(case)
 
@@ -77,3 +79,32 @@ def test_room_cannot_have_more_than_five_clues(case: Case) -> None:
         clue.object = f"library.overcrowded_{index}"
 
     assert "max_clues_per_room" in _issue_rules(case)
+
+
+def test_issue_on_some_levels_names_them(case: Case) -> None:
+    case.clues = [clue for clue in case.clues if clue.id not in {"D5", "O4", "S4"}]
+    for clue in case.clues:
+        clue.refutes = [item for item in clue.refutes if item not in {"D5", "O4", "S4"}]
+
+    issues = build_validation_report(case).issues
+
+    assert [issue.rule for issue in issues] == ["clue_counts"]
+    assert issues[0].message.startswith("hard: ")
+
+
+def test_hard_only_clue_cannot_open_a_lock(case: Case) -> None:
+    key = next(clue for clue in case.clues if clue.id == "B5")
+    key.from_difficulty = Difficulty.HARD
+
+    with pytest.raises(ValueError, match="lock clue 'B5' must exist on every difficulty"):
+        Case.model_validate(case.model_dump())
+
+
+def test_case_that_breaks_on_one_level_is_reported(case: Case) -> None:
+    strat = next(suspect for suspect in case.suspects if suspect.id == "strat")
+    last_stage = strat.break_stages[-1]
+    last_stage.triggers = [["S4"]]
+
+    issues = build_validation_report(case).issues
+
+    assert any(issue.rule == "difficulty_content" for issue in issues)

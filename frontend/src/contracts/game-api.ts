@@ -158,6 +158,10 @@ export type Id8 = string
 export type Name2 = string
 export type Role = string
 export type Archetype = string
+/**
+ * Portrait path in the theme folder with an {emotion} placeholder; null: the theme's portrait for the archetype
+ */
+export type Portrait = string | null
 export type InitialStatement = string
 export type Suspects = SuspectCard[]
 export type Suspect1 = string
@@ -549,6 +553,7 @@ export interface SuspectCard {
   name: Name2
   role: Role
   archetype: Archetype
+  portrait?: Portrait
   initial_statement: InitialStatement
 }
 /**

@@ -1522,6 +1522,19 @@
           "title": "Archetype",
           "type": "string"
         },
+        "portrait": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Portrait path in the theme folder with an {emotion} placeholder; null: the theme's portrait for the archetype",
+          "title": "Portrait"
+        },
         "initial_statement": {
           "title": "Initial Statement",
           "type": "string"

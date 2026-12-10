@@ -8,7 +8,7 @@ from pydantic import Field, ValidationError
 from ai_service.providers import LLMProvider, Message, ProviderError
 from shared_schemas.ai_api import Emotion, InterrogateRequest, InterrogateResponse
 from shared_schemas.base import Id, Schema
-from shared_schemas.case import Case, Suspect, Testimony
+from shared_schemas.case import Case, Suspect, Testimony, case_for_difficulty
 
 
 class ModelInterrogateReply(Schema):
@@ -143,6 +143,11 @@ def _break_instruction(request: InterrogateRequest, suspect: Suspect) -> str:
 
 
 def build_messages(request: InterrogateRequest) -> tuple[list[Message], set[str]]:
+    # Only the content of the level played reaches the prompt (a no-op if the backend
+    # already sent the case for that level).
+    request = request.model_copy(
+        update={"case": case_for_difficulty(request.case, request.case.difficulty)}
+    )
     suspect = _find_suspect(request.case, request.suspect_id)
     available = {item.id for item in available_testimonies(request, suspect)}
     sheet = json.dumps(_role_sheet(request, suspect), ensure_ascii=False, indent=2)

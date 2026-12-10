@@ -1,4 +1,57 @@
+import type { CSSProperties } from 'react'
 import type { MapObject } from '../contracts/theme-map'
+import { objectsOfKind } from '../lib/roomArt'
+
+// Fixed positions, so the dust looks the same on every visit and in tests: x, y (%), delay, duration (s).
+const DUST_MOTES = [
+  [22, 38, 0, 14],
+  [31, 52, 3.5, 17],
+  [27, 64, 7, 15],
+  [38, 44, 1.5, 19],
+  [44, 58, 9, 16],
+  [35, 30, 5, 18],
+  [49, 40, 11, 14],
+  [25, 48, 13, 20],
+  [41, 68, 2.5, 17],
+  [53, 50, 6.5, 15],
+  [30, 22, 10, 21],
+  [46, 26, 4, 16],
+] as const
+
+/** Rain on the windows, a flickering lamp and dust in its light. Decorative only. */
+export function RoomAtmosphere({ objects = [] }: { objects?: MapObject[] }) {
+  return (
+    <div className="room-atmosphere" aria-hidden="true" data-testid="room-atmosphere">
+      <div className="room-lamp" />
+      <div className="room-dust">
+        {DUST_MOTES.map(([x, y, delay, duration]) => (
+          <span
+            key={`${x}-${y}`}
+            style={
+              {
+                left: `${x}%`,
+                top: `${y}%`,
+                animationDelay: `${delay}s`,
+                animationDuration: `${duration}s`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
+      {objectsOfKind(objects, 'window').map((window) => (
+        <div
+          key={window.id}
+          className="room-window"
+          style={{
+            clipPath: `polygon(${window.zone.map(({ x, y }) => `${x}% ${y}%`).join(', ')})`,
+          }}
+        >
+          <div className="room-rain" />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 interface RoomSceneProps {
   image: string
@@ -44,6 +97,7 @@ export function RoomScene({ image, title, objects = [], busy, onInspect }: RoomS
           ))}
         </svg>
       )}
+      <RoomAtmosphere objects={objects} />
     </div>
   )
 }

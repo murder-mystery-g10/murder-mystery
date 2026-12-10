@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { InspectAck, UnlockRoom } from '../contracts/game-api'
 import type { MapObject } from '../contracts/theme-map'
-import { roomImage, roomName } from '../lib/roomArt'
+import { objectsOfKind, roomImage, roomName } from '../lib/roomArt'
+import { playEffect, setAmbience } from '../lib/sound'
 import { useThemeMap } from '../lib/useThemeMap'
 import { useGameStore } from '../stores/gameStore'
 import { InterrogationScreen } from './InterrogationScreen'
@@ -60,6 +61,21 @@ export function RoomView() {
     moving || unlock?.pending === true || (activeInspection !== null && !activeInspection.result)
   const roomLabel = (id: string) =>
     map?.rooms.find((entry) => entry.id === id)?.name ?? roomName(id)
+  const hasWindow = objectsOfKind(room?.objects, 'window').length > 0
+  const hasClock = objectsOfKind(room?.objects, 'clock').length > 0
+
+  // Rain is always outside, louder in rooms with a window; a clock ticks where the room has one.
+  useEffect(() => {
+    if (location) setAmbience({ rain: hasWindow ? 0.35 : 0.12, clock: hasClock ? 0.3 : 0 })
+  }, [location, hasWindow, hasClock])
+  useEffect(() => () => setAmbience({}), [])
+
+  // A door on every move, whatever caused it (a click, an unlocked door, a reconnect).
+  const lastLocation = useRef(location)
+  useEffect(() => {
+    if (location && location !== lastLocation.current) playEffect('door')
+    lastLocation.current = location
+  }, [location])
 
   async function moveTo(room: string) {
     if (busy || room === location) return
@@ -106,6 +122,7 @@ export function RoomView() {
     const pending: Inspection = { kind: 'inspection', room: location, name: object.name }
     setDetail(pending)
     const result = await inspectObject(object.id)
+    if (result.ok && result.clues?.length) playEffect('paper')
     setDetail((current) => (current === pending ? { ...pending, result } : current))
   }
 
@@ -191,6 +208,7 @@ export function RoomView() {
           <div className="room-view-grid">
             {image ? (
               <RoomScene
+                key={location}
                 image={image}
                 title={title}
                 objects={location === 'station' ? undefined : room?.objects}

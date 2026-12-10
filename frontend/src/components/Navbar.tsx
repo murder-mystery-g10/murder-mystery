@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { isMockMode } from '../lib/mock'
+import { useSoundStore } from '../lib/sound'
 import { useLobbyStore } from '../stores/lobbyStore'
 import { useThemeAppearance } from '../lib/themeAppearance'
 import { CaseFileLauncher } from './CaseFileLauncher'
@@ -8,6 +9,8 @@ export function Navbar() {
   const lobby = useLobbyStore((s) => s.lobby)
   const leaveLobby = useLobbyStore((s) => s.leaveLobby)
   const appearance = useThemeAppearance()
+  const muted = useSoundStore((s) => s.muted)
+  const toggleMuted = useSoundStore((s) => s.toggleMuted)
 
   return (
     <header className="navbar">
@@ -30,6 +33,15 @@ export function Navbar() {
               Archive Mode (Mock)
             </span>
           )}
+
+          <button
+            type="button"
+            className="btn-text-action"
+            onClick={toggleMuted}
+            title={muted ? 'Turn the game sounds on' : 'Mute the game sounds'}
+          >
+            {muted ? 'Sound: off' : 'Sound: on'}
+          </button>
 
           <CaseFileLauncher />
 

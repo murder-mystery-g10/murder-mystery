@@ -37,6 +37,8 @@ from shared_schemas.game_api import (
     ClueCard,
     GameResult,
     GameSnapshot,
+    KickPlayer,
+    LeaveLobby,
     LobbyState,
     LobbyStatus,
     PresenceUpdate,
@@ -111,15 +113,59 @@ async def load_presence(
 # --- lobby events --------------------------------------------------------------------
 
 
-async def _waiting_lobby_as_host(db: AsyncSession, player: Player) -> Lobby:
+async def _waiting_lobby(db: AsyncSession, player: Player) -> Lobby:
     lobby = await db.get(Lobby, player.lobby_id)
     if lobby is None:
         raise LobbyError("You are not in a game.")
-    if not player.is_host:
-        raise LobbyError("Only the host can do that.")
     if lobby.status != LobbyStatus.WAITING:
         raise LobbyError("The game has already started.")
     return lobby
+
+
+async def _waiting_lobby_as_host(db: AsyncSession, player: Player) -> Lobby:
+    if not player.is_host:
+        raise LobbyError("Only the host can do that.")
+    return await _waiting_lobby(db, player)
+
+
+def pass_host(players: list[Player], leaving: Player) -> Player | None:
+    """The host is leaving: the role passes to the next player in join order.
+
+    `players` is the lobby in join order. Returns the new host, or None when `leaving` is not
+    the host or is the last player.
+    """
+    if not leaving.is_host:
+        return None
+    new_host = next((player for player in players if player.id != leaving.id), None)
+    if new_host is not None:
+        leaving.is_host = False
+        new_host.is_host = True
+    return new_host
+
+
+async def leave_lobby(db: AsyncSession, player: Player, data: LeaveLobby) -> None:
+    """lobby:leave: a player leaves a waiting lobby; if they were the host, the role passes on."""
+    await _waiting_lobby(db, player)
+    pass_host(await lobby_players(db, player.lobby_id), player)
+    await db.delete(player)
+
+
+def kick_target(host: Player, players: list[Player], data: KickPlayer) -> Player:
+    """The player the host wants to kick: another player of the same lobby."""
+    target = next((player for player in players if str(player.id) == data.player), None)
+    if target is None:
+        raise LobbyError("That player is not in the lobby.")
+    if target.id == host.id:
+        raise LobbyError("You cannot kick yourself; leave the lobby instead.")
+    return target
+
+
+async def kick_player(db: AsyncSession, player: Player, data: KickPlayer) -> Player:
+    """lobby:kick: the host removes another player from a waiting lobby. Returns that player."""
+    await _waiting_lobby_as_host(db, player)
+    target = kick_target(player, await lobby_players(db, player.lobby_id), data)
+    await db.delete(target)
+    return target
 
 
 async def select_case(db: AsyncSession, player: Player, data: SelectCase) -> None:

@@ -15,6 +15,16 @@
       "ack": "Ack",
       "description": "Host starts the game"
     },
+    "lobby:leave": {
+      "payload": "LeaveLobby",
+      "ack": "Ack",
+      "description": "Leave the lobby before the game starts"
+    },
+    "lobby:kick": {
+      "payload": "KickPlayer",
+      "ack": "Ack",
+      "description": "Host removes a player from the lobby"
+    },
     "room:enter": {
       "payload": "EnterRoom",
       "ack": "Ack",
@@ -80,6 +90,10 @@
     "lobby:state": {
       "payload": "LobbyState",
       "description": "Lobby changed; sent to everyone in it"
+    },
+    "lobby:kicked": {
+      "payload": "Kicked",
+      "description": "Sent to a player the host removed from the lobby"
     },
     "game:snapshot": {
       "payload": "GameSnapshot",

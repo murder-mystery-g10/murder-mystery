@@ -104,6 +104,18 @@ class StartGame(Schema):
     """Empty payload. Host only; needs the case's player count, or solo mode."""
 
 
+class LeaveLobby(Schema):
+    """Empty payload. Leave a lobby that is still waiting; the host role passes on."""
+
+
+class KickPlayer(Schema):
+    player: Id = Field(description="Id of the player to remove from the lobby")
+
+
+class Kicked(Schema):
+    """Empty payload. The host removed you from the lobby; your token no longer works."""
+
+
 class PresenceUpdate(Schema):
     players: list[Player]
 
@@ -368,6 +380,8 @@ CLIENT_EVENTS: dict[str, ClientEvent] = {
     "system:ping": ClientEvent(Ping, "Connectivity check", ack=Pong),
     "lobby:select_case": ClientEvent(SelectCase, "Host picks the case"),
     "lobby:start": ClientEvent(StartGame, "Host starts the game"),
+    "lobby:leave": ClientEvent(LeaveLobby, "Leave the lobby before the game starts"),
+    "lobby:kick": ClientEvent(KickPlayer, "Host removes a player from the lobby"),
     "room:enter": ClientEvent(EnterRoom, "Move to one of your rooms, or to the station"),
     "room:unlock": ClientEvent(UnlockRoom, "Use a key from your notebook or enter a code"),
     "object:inspect": ClientEvent(
@@ -388,6 +402,7 @@ CLIENT_EVENTS: dict[str, ClientEvent] = {
 
 SERVER_EVENTS: dict[str, ServerEvent] = {
     "lobby:state": ServerEvent(LobbyState, "Lobby changed; sent to everyone in it"),
+    "lobby:kicked": ServerEvent(Kicked, "Sent to a player the host removed from the lobby"),
     "game:snapshot": ServerEvent(GameSnapshot, "Full personal state, at start and on reconnect"),
     "presence:update": ServerEvent(PresenceUpdate, "Who is where (top bar)"),
     "room:unlocked": ServerEvent(RoomUnlocked, "A door opened for everyone with access"),

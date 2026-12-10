@@ -228,6 +228,13 @@ class SuspectCard(Schema):
     name: str
     role: str
     archetype: Id
+    portrait: str | None = Field(
+        default=None,
+        description=(
+            "Portrait path in the theme folder with an {emotion} placeholder; "
+            "null: the theme's portrait for the archetype"
+        ),
+    )
     initial_statement: str
 
 

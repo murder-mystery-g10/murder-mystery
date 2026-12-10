@@ -149,7 +149,7 @@ async def start_game(db: AsyncSession, player: Player, data: StartGame) -> None:
     record = await db.get(CaseRecord, lobby.case_id) if lobby.case_id else None
     if record is None:
         raise LobbyError("Pick a case first.")
-    case = Case.model_validate(record.data)
+    case = record.game_case()
     players = await lobby_players(db, lobby.id)
     for each, slot in zip(players, assign_slots(case, players, lobby.solo), strict=True):
         each.slot = slot
@@ -167,6 +167,7 @@ def suspect_cards(case: Case) -> list[SuspectCard]:
             name=suspect.name,
             role=suspect.role,
             archetype=suspect.archetype,
+            portrait=suspect.portrait,
             initial_statement=suspect.initial_statement,
         )
         for suspect in case.suspects

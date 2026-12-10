@@ -124,3 +124,19 @@ def test_the_case_list_has_difficulty_and_player_range(tmp_path: Path) -> None:
         summary = lobby.case_summary(_record(case))
         assert summary.difficulty == case.difficulty
         assert (summary.min_players, summary.max_players) == (case.player_count, case.player_count)
+
+
+def test_a_game_plays_the_default_level_of_the_case() -> None:
+    case = next(case for case in read_cases(CASES_DIR) if case.case_id == "vornicu_1926")
+    game_case = _record(case).game_case()
+
+    assert game_case.difficulty == case.difficulty
+    assert game_case.questions_per_suspect == 6
+    assert len(game_case.clues) < len(case.clues)  # the hard-only clues are left out
+
+
+def test_suspect_cards_carry_the_portrait() -> None:
+    case = next(case for case in read_cases(CASES_DIR) if case.case_id == "vornicu_1926")
+    cards = lobby.suspect_cards(case)
+
+    assert all(card.portrait and "{emotion}" in card.portrait for card in cards)

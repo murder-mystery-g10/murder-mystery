@@ -3,6 +3,10 @@
 A case lives only in the backend and the AI service; it never reaches the browser.
 The schema checks that references are consistent. The design rules (rule of two,
 nobody solves alone, ...) are in docs/case-design.md and are checked by POST /validate.
+
+A case file holds the content of every difficulty. Content marked with `from_difficulty`
+or `gated_from` only applies from that level up; `case_for_difficulty` returns the case as
+played on one level.
 """
 
 from enum import StrEnum
@@ -18,6 +22,40 @@ class Difficulty(StrEnum):
     EASY = "easy"
     NORMAL = "normal"
     HARD = "hard"
+
+
+DIFFICULTY_ORDER: tuple[Difficulty, ...] = (Difficulty.EASY, Difficulty.NORMAL, Difficulty.HARD)
+
+
+def difficulty_reached(level: Difficulty, difficulty: Difficulty) -> bool:
+    """True when content marked `level` applies to a game played on `difficulty`."""
+    return DIFFICULTY_ORDER.index(level) <= DIFFICULTY_ORDER.index(difficulty)
+
+
+class DifficultySettings(Schema):
+    """Game parameters that depend only on the difficulty, the same for every case."""
+
+    questions_per_suspect: int = Field(ge=1)
+    show_code_hints: bool = Field(description="Show which found clues hint at a lock code")
+    time_bonus_zero_at_minutes: int = Field(
+        ge=20, description="The time bonus is +20 up to 20 minutes before this, 0 at it"
+    )
+
+
+# Starting values; to be calibrated in test games.
+DIFFICULTY_SETTINGS: dict[Difficulty, DifficultySettings] = {
+    Difficulty.EASY: DifficultySettings(
+        questions_per_suspect=8, show_code_hints=True, time_bonus_zero_at_minutes=65
+    ),
+    Difficulty.NORMAL: DifficultySettings(
+        questions_per_suspect=6, show_code_hints=False, time_bonus_zero_at_minutes=55
+    ),
+    Difficulty.HARD: DifficultySettings(
+        questions_per_suspect=4, show_code_hints=False, time_bonus_zero_at_minutes=45
+    ),
+}
+
+FROM_DIFFICULTY_DESCRIPTION = "Lowest difficulty this applies to; easy: always"
 
 
 class ClueType(StrEnum):
@@ -96,6 +134,9 @@ class Truth(Schema):
 class Deflection(Schema):
     suspect: Id
     claim: str
+    from_difficulty: Difficulty = Field(
+        default=Difficulty.EASY, description=FROM_DIFFICULTY_DESCRIPTION
+    )
 
 
 class Testimony(Schema):
@@ -105,6 +146,13 @@ class Testimony(Schema):
     fact: str
     trigger: str = Field(description="What the question must be about for the suspect to say it")
     event: Id | None = Field(default=None, description="Timeline event the testimony is about")
+    gated_from: Difficulty | None = Field(
+        default=None,
+        description=(
+            "From this difficulty up, the suspect shares it only after their first break stage; "
+            "null: as set by the break stages' unlocks"
+        ),
+    )
 
 
 class BreakStage(Schema):
@@ -128,7 +176,15 @@ class Suspect(Schema):
     name: str
     age: int
     role: str
-    archetype: Id = Field(description="Character type; picks the portrait set")
+    archetype: Id = Field(description="Character type; the theme's portrait set if no portrait")
+    portrait: str | None = Field(
+        default=None,
+        pattern=r"^[A-Za-z0-9_./-]*\{emotion\}[A-Za-z0-9_./-]*$",
+        description=(
+            "Portrait path in the theme folder with an {emotion} placeholder, e.g. "
+            "'portraits/ana_muresan/ana_muresan_{emotion}.webp'"
+        ),
+    )
     personality: str
     speech_style: str
     initial_statement: str
@@ -181,6 +237,9 @@ class Clue(Schema):
     player_text: str = Field(description="Exactly what the player reads when they find it")
     proves: str
     refutes: list[Id] = Field(default_factory=list, description="False-lead clue ids it disproves")
+    from_difficulty: Difficulty = Field(
+        default=Difficulty.EASY, description=FROM_DIFFICULTY_DESCRIPTION
+    )
 
 
 # --- accusation -----------------------------------------------------------------
@@ -213,9 +272,13 @@ class Case(Schema):
     case_id: Id
     title: str
     theme: Id = Field(description="theme_id of the map this case is built on")
-    difficulty: Difficulty
+    difficulty: Difficulty = Field(
+        description="In a case file: the default level; after case_for_difficulty: the level played"
+    )
     player_count: int = Field(ge=3, le=5)
-    questions_per_suspect: int = Field(ge=1)
+    questions_per_suspect: int = Field(
+        ge=1, description="Set from DIFFICULTY_SETTINGS by case_for_difficulty"
+    )
     briefing: Briefing
     truth: Truth
     suspects: list[Suspect] = Field(min_length=3)
@@ -260,7 +323,8 @@ def find_reference_errors(case: Case) -> list[str]:
         f"duplicate object text for '{dup}'"
         for dup in find_duplicates([t.object for t in case.object_texts])
     ]
-    clue_objects = {c.object for c in case.clues}
+    # An object text is allowed under a clue that only appears on higher difficulties.
+    clue_objects = {c.object for c in case.clues if c.from_difficulty == Difficulty.EASY}
     errors += [
         f"object '{t.object}' has a clue, so it cannot have an object text"
         for t in case.object_texts
@@ -306,13 +370,29 @@ def find_reference_errors(case: Case) -> list[str]:
                     errors.append(f"{where} stage {number}: empty trigger combination")
                 errors += unknown_ids(f"{where} stage {number} trigger", combination, evidence_ids)
             errors += unknown_ids(f"{where} stage {number} unlocks", stage.unlocks, own_testimonies)
+        unlocked = {item for stage in suspect.break_stages for item in stage.unlocks}
+        errors += [
+            f"{where} testimony {t.id}: gated_from is set, but a break stage already unlocks it"
+            for t in suspect.testimonies
+            if t.gated_from is not None and t.id in unlocked
+        ]
 
+    later_clues = {c.id for c in case.clues if c.from_difficulty != Difficulty.EASY}
     for room in case.rooms:
         match room.lock:
             case KeyLock(key_clue=key):
                 errors += unknown_ids(f"room {room.room} key", [key], clue_ids)
+                lock_clues = [key]
             case CodeLock(hint_clues=hints):
                 errors += unknown_ids(f"room {room.room} code hints", hints, clue_ids)
+                lock_clues = hints
+            case _:
+                lock_clues = []
+        errors += [
+            f"room {room.room}: lock clue '{item}' must exist on every difficulty"
+            for item in lock_clues
+            if item in later_clues
+        ]
 
     if len(case.players) != case.player_count:
         errors.append(
@@ -338,6 +418,45 @@ def find_reference_errors(case: Case) -> list[str]:
         if correct not in option_ids:
             errors.append(f"correct {kind} '{correct}' is not one of the options")
     return errors
+
+
+def case_for_difficulty(case: Case, difficulty: Difficulty) -> Case:
+    """The case as played on `difficulty`.
+
+    Removes the clues and deflections of higher levels (and every reference to those clues),
+    drops object texts replaced by a clue, moves testimonies gated on this level behind the
+    first break stage, and applies DIFFICULTY_SETTINGS. Calling it again on its result changes
+    nothing. Raises pydantic.ValidationError when the result is not a valid case.
+    """
+    view = case.model_copy(deep=True)
+    removed = {c.id for c in view.clues if not difficulty_reached(c.from_difficulty, difficulty)}
+    view.clues = [c for c in view.clues if c.id not in removed]
+    for clue in view.clues:
+        clue.refutes = [item for item in clue.refutes if item not in removed]
+    for event in view.truth.timeline:
+        event.proven_by = [item for item in event.proven_by if item not in removed]
+    clue_objects = {c.object for c in view.clues}
+    view.object_texts = [t for t in view.object_texts if t.object not in clue_objects]
+
+    for suspect in view.suspects:
+        suspect.deflects_to = [
+            d for d in suspect.deflects_to if difficulty_reached(d.from_difficulty, difficulty)
+        ]
+        for stage in suspect.break_stages:
+            stage.triggers = [combo for combo in stage.triggers if not set(combo) & removed]
+        gated = []
+        for testimony in suspect.testimonies:
+            if testimony.gated_from is not None and difficulty_reached(
+                testimony.gated_from, difficulty
+            ):
+                gated.append(testimony.id)
+            testimony.gated_from = None
+        first = suspect.break_stages[0]
+        first.unlocks = [*first.unlocks, *gated]
+
+    view.difficulty = difficulty
+    view.questions_per_suspect = DIFFICULTY_SETTINGS[difficulty].questions_per_suspect
+    return Case.model_validate(view.model_dump())
 
 
 def find_map_errors(case: Case, theme_map: ThemeMap) -> list[str]:

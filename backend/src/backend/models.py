@@ -34,7 +34,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.db import Base
 from shared_schemas.ai_api import MAX_QUESTION_LENGTH, Emotion
-from shared_schemas.case import Difficulty
+from shared_schemas.case import Case, Difficulty, case_for_difficulty
 from shared_schemas.game_api import BoardItemKind, LobbyStatus
 
 # Length of a case or map id; matches `shared_schemas.base.Id`.
@@ -94,6 +94,10 @@ class CaseRecord(Base):
     source: Mapped[CaseSource] = mapped_column(_enum(CaseSource))
     data: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()
+
+    def game_case(self) -> Case:
+        """The case as played: on its default difficulty until the lobby picks one."""
+        return case_for_difficulty(Case.model_validate(self.data), self.difficulty)
 
 
 # --- lobby and players ----------------------------------------------------------------

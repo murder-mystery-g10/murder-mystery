@@ -190,6 +190,10 @@ export type Text7 = string | null
 export type Object = string
 export type QuestionsLeft1 = number
 export type PlayerName1 = string
+/**
+ * Id of the player to remove from the lobby
+ */
+export type Player1 = string
 export type LobbyCode = string
 export type PlayerId = string
 /**
@@ -617,6 +621,27 @@ export interface InterrogationAnswer {
 export interface JoinLobbyRequest {
   player_name: PlayerName1
 }
+/**
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "KickPlayer".
+ */
+export interface KickPlayer {
+  player: Player1
+}
+/**
+ * Empty payload. The host removed you from the lobby; your token no longer works.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "Kicked".
+ */
+export interface Kicked {}
+/**
+ * Empty payload. Leave a lobby that is still waiting; the host role passes on.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "LeaveLobby".
+ */
+export interface LeaveLobby {}
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
  * via the `definition` "LobbySession".

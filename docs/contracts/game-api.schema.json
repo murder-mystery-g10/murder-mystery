@@ -1063,6 +1063,38 @@
       "title": "JoinLobbyRequest",
       "type": "object"
     },
+    "KickPlayer": {
+      "additionalProperties": false,
+      "properties": {
+        "player": {
+          "description": "Id of the player to remove from the lobby",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Player",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player"
+      ],
+      "title": "KickPlayer",
+      "type": "object"
+    },
+    "Kicked": {
+      "additionalProperties": false,
+      "description": "Empty payload. The host removed you from the lobby; your token no longer works.",
+      "properties": {},
+      "title": "Kicked",
+      "type": "object"
+    },
+    "LeaveLobby": {
+      "additionalProperties": false,
+      "description": "Empty payload. Leave a lobby that is still waiting; the host role passes on.",
+      "properties": {},
+      "title": "LeaveLobby",
+      "type": "object"
+    },
     "LobbySession": {
       "additionalProperties": false,
       "properties": {

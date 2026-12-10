@@ -28,6 +28,9 @@ from shared_schemas.game_api import (
     InspectAck,
     InspectObject,
     InterrogationAnswer,
+    Kicked,
+    KickPlayer,
+    LeaveLobby,
     LobbyStatus,
     RoomUnlocked,
     SelectCase,
@@ -156,6 +159,16 @@ def create_socket_server(
                     await _send_snapshot(db, player, to=sid)
             await _send_presence(db, lobby_id)
 
+    async def _forget(player_id: uuid.UUID, lobby_id: uuid.UUID) -> list[str]:
+        """The player is out of the lobby: their connections stop acting for them or getting its
+        updates. Returns those connections."""
+        sids = list(online.pop(player_id, set()))
+        for sid in sids:
+            await sio.leave_room(sid, lobby_room(lobby_id))
+            await sio.leave_room(sid, player_room(player_id))
+            await sio.save_session(sid, {})
+        return sids
+
     # --- connection ---------------------------------------------------------------------
 
     @sio.event
@@ -236,6 +249,32 @@ def create_socket_server(
                 await _send_lobby_state(db, game_lobby)
             for each in await lobby.lobby_players(db, player.lobby_id):
                 await _send_snapshot(db, each, to=player_room(each.id))
+        return _ok()
+
+    @sio.on("lobby:leave")
+    async def lobby_leave(sid: str, data: object = None) -> dict:
+        """Remove the player, then send lobby:state to the players still in the lobby."""
+        try:
+            player, _ = await _apply(sid, data, LeaveLobby, lobby.leave_lobby)
+        except Refused as refused:
+            return _error(str(refused))
+        await _forget(player.id, player.lobby_id)
+        await _announce(player.lobby_id)
+        return _ok()
+
+    @sio.on("lobby:kick")
+    async def lobby_kick(sid: str, data: object = None) -> dict:
+        """Tell the kicked player and disconnect them, then send lobby:state to the rest."""
+        try:
+            player, kicked = await _apply(sid, data, KickPlayer, lobby.kick_player)
+        except Refused as refused:
+            return _error(str(refused))
+        await sio.emit(
+            "lobby:kicked", Kicked().model_dump(mode="json"), room=player_room(kicked.id)
+        )
+        for kicked_sid in await _forget(kicked.id, player.lobby_id):
+            await sio.disconnect(kicked_sid)
+        await _announce(player.lobby_id)
         return _ok()
 
     # --- exploration --------------------------------------------------------------------

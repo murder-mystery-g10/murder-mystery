@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Emotion } from '../contracts/game-api'
-
-const portraits = import.meta.glob<string>('../../../themes/*/portraits/*/*.webp', {
-  eager: true,
-  import: 'default',
-  query: '?url',
-})
-const sets: Record<string, string> = {
-  doctor: 'dr_ilie_strat/dr_strat',
-  housekeeper: 'ana_muresan/ana_muresan',
-  heir: 'victor_vornicu/victor_vornicu',
-  lady: 'elena_vornicu/elena_vornicu',
-}
+import { themeAsset } from '../lib/roomArt'
+import { useThemeAppearance } from '../lib/themeAppearance'
 
 /** Existing portraits are green-screen plates. Key them at runtime, preserving source assets. */
 export function SuspectPortrait({
@@ -25,10 +15,13 @@ export function SuspectPortrait({
   emotion: Emotion
   name: string
 }) {
+  const appearance = useThemeAppearance()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
-  const prefix = `../../../themes/${theme}/portraits/${sets[archetype]}`
-  const src = portraits[`${prefix}_${emotion}.webp`] ?? portraits[`${prefix}_calm.webp`]
+  const portraitPath = appearance?.assets?.portraits?.[archetype]
+  const src = themeAsset(theme, portraitPath?.replaceAll('{emotion}', emotion))
+  const fallbackSrc = themeAsset(theme, portraitPath?.replaceAll('{emotion}', 'calm'))
+  const resolvedSrc = src ?? fallbackSrc
   useEffect(() => {
     let cancelled = false
     const image = new Image()
@@ -58,11 +51,11 @@ export function SuspectPortrait({
     image.onerror = () => {
       if (!cancelled) setFailed(true)
     }
-    if (src) image.src = src
+    if (resolvedSrc) image.src = resolvedSrc
     return () => {
       cancelled = true
     }
-  }, [src])
+  }, [resolvedSrc])
   return (
     <>
       <canvas
@@ -70,9 +63,9 @@ export function SuspectPortrait({
         className="interrogation-portrait"
         role="img"
         aria-label={`${name}, ${emotion}`}
-        hidden={!src || failed}
+        hidden={!resolvedSrc || failed}
       />
-      {(!src || failed) && (
+      {(!resolvedSrc || failed) && (
         <p className="interrogation-portrait-fallback">Portrait unavailable for {name}.</p>
       )}
     </>

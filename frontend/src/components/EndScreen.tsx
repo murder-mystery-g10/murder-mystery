@@ -1,10 +1,12 @@
 import { useGameStore } from '../stores/gameStore'
 import { useLobbyStore } from '../stores/lobbyStore'
+import { useThemeAppearance } from '../lib/themeAppearance'
 
 export function EndScreen() {
   const result = useGameStore((s) => s.gameResult)
   const snapshot = useGameStore((s) => s.snapshot)
   const leaveLobby = useLobbyStore((s) => s.leaveLobby)
+  const appearance = useThemeAppearance()
 
   if (!result) return null
 
@@ -34,12 +36,15 @@ export function EndScreen() {
       <div className="endscreen-card">
         {/* Top Bureau Seal */}
         <header className="endscreen-header">
-          <span className="casefile-seal">ROYAL ROMANIAN POLICE • JUDICIAL BUREAU VERDICT</span>
+          <span className="casefile-seal">
+            {appearance?.branding.casefileSeal ?? 'INVESTIGATION BUREAU • FINAL REPORT'}
+          </span>
           <h1 className="endscreen-title">
             {isFlawless ? 'Case Solved: Justice Prevails' : 'Case Concluded: The Final Verdict'}
           </h1>
           <p className="endscreen-subtitle">
-            The investigation at Vornicu Manor has concluded. The prosecutor has unsealed the truth.
+            {appearance?.branding.endingSubtitle ??
+              'The investigation has concluded. The full case report is now available.'}
           </p>
         </header>
 
@@ -170,7 +175,11 @@ export function EndScreen() {
 
           {missed_clues.length === 0 ? (
             <div className="empty-clues-banner">
-              <span>✦ Exemplary search: Your team uncovered all evidence in the manor!</span>
+              <span>
+                ✦{' '}
+                {appearance?.branding.evidenceCompleteMessage ??
+                  'Exemplary search: Your team uncovered all available evidence.'}
+              </span>
             </div>
           ) : (
             <div className="missed-clues-grid">

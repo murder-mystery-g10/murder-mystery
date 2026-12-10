@@ -469,7 +469,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
           >
             <Background
               variant={BackgroundVariant.Dots}
-              color="rgba(190, 168, 135, 0.18)"
+              color="var(--board-grid-color)"
               gap={22}
               size={1}
             />

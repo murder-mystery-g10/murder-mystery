@@ -44,7 +44,10 @@ export function StatusPage() {
   return (
     <main className="status-page">
       <div style={{ marginBottom: '1.5rem' }}>
-        <a href="/" style={{ color: '#c29b38', textDecoration: 'none', fontSize: '0.9rem' }}>
+        <a
+          href="/"
+          style={{ color: 'var(--brass-accent)', textDecoration: 'none', fontSize: '0.9rem' }}
+        >
           ← Back to the game
         </a>
       </div>

@@ -1,11 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { roomImage } from '../lib/roomArt'
+import { roomImage, themeAsset } from '../lib/roomArt'
 import { useThemeMap } from '../lib/useThemeMap'
+import { useThemeAppearance } from '../lib/themeAppearance'
 import { useGameStore } from '../stores/gameStore'
 import { useConnectionStore } from '../stores/connectionStore'
 import { useLobbyStore } from '../stores/lobbyStore'
 import { SuspectPortrait } from './SuspectPortrait'
-import interrogationRoomFront from '../../../themes/conac/interrogation_room_front.webp'
 
 interface Evidence {
   id: string
@@ -37,6 +37,7 @@ export function InterrogationScreen({ onReturnToStation }: { onReturnToStation: 
     snapshot.lobby.code === session.lobby_code
   const [selected, setSelected] = useState('')
   const { map } = useThemeMap(snapshot?.theme) ?? {}
+  const appearance = useThemeAppearance()
   const suspect = snapshot?.suspects.find((item) => item.id === selected) ?? snapshot?.suspects[0]
   if (!snapshot) return <p role="status">Loading the interrogation…</p>
   return (
@@ -85,9 +86,8 @@ export function InterrogationScreen({ onReturnToStation }: { onReturnToStation: 
           suspectId={suspect.id}
           connected={connected}
           room={
-            snapshot.theme === 'conac'
-              ? interrogationRoomFront
-              : roomImage(snapshot.theme, 'station', map?.station_image)
+            themeAsset(snapshot.theme, appearance?.assets?.interrogationBackground) ??
+            roomImage(snapshot.theme, 'station', map?.station_image)
           }
           askQuestion={askQuestion}
         />

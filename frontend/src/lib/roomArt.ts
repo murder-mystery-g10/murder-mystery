@@ -1,8 +1,11 @@
-const images = import.meta.glob<string>('../../../themes/*/*.webp', {
-  eager: true,
-  import: 'default',
-  query: '?url',
-})
+const images = import.meta.glob<string>(
+  '../../../themes/**/*.{webp,png,jpg,jpeg,svg,woff,woff2,ttf,otf}',
+  {
+    eager: true,
+    import: 'default',
+    query: '?url',
+  },
+)
 
 const names: Partial<Record<string, string>> = {
   hall: 'Hall',
@@ -20,5 +23,18 @@ export function roomName(room: string): string {
 
 export function roomImage(theme: string, room: string, imagePath?: string): string | undefined {
   const file = room === 'station' ? 'interrogation_room' : room
-  return images[`../../../themes/${theme}/${imagePath ?? `${file}.webp`}`]
+  return themeAsset(theme, imagePath ?? `${file}.webp`)
+}
+
+export function themeAsset(theme: string, path: string | undefined): string | undefined {
+  return resolveThemeAsset(theme, path, images)
+}
+
+export function resolveThemeAsset(
+  theme: string,
+  path: string | undefined,
+  themeFiles: Record<string, string>,
+): string | undefined {
+  if (!path || path.startsWith('/') || path.includes('..')) return undefined
+  return themeFiles[`../../../themes/${theme}/${path}`]
 }

@@ -59,12 +59,12 @@ export function PlayerList({ players, currentUserId, requiredCount = 4 }: Player
 
       {!isFull ? (
         <div className="roster-footer-note">
-          The manor is under guard. <strong>{requiredCount} detectives</strong> are needed to search
-          the six rooms and question the suspects.
+          <strong>{requiredCount} detectives</strong> are needed to begin the investigation and
+          question the suspects.
         </div>
       ) : (
         <div className="roster-footer-ready">
-          ✓ All {requiredCount} officers are present. You can begin the investigation at the manor.
+          ✓ All {requiredCount} officers are present. The investigation can begin.
         </div>
       )}
     </div>

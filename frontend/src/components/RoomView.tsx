@@ -47,7 +47,7 @@ export function RoomView() {
   const player = snapshot?.lobby.players.find((player) => player.id === snapshot.you)
   const location = player?.location
   const room = map?.rooms.find((room) => room.id === location)
-  const title = room?.name ?? (location ? roomName(location) : 'Explore the manor')
+  const title = room?.name ?? (location ? roomName(location) : 'Explore the case location')
   const imagePath = location === 'station' ? map?.station_image : room?.image
   const image = snapshot && location ? roomImage(snapshot.theme, location, imagePath) : undefined
   const activeInspection = detail?.kind === 'inspection' && detail.room === location ? detail : null

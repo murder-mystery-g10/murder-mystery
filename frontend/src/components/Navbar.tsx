@@ -1,11 +1,13 @@
 import { Link } from 'react-router'
 import { isMockMode } from '../lib/mock'
 import { useLobbyStore } from '../stores/lobbyStore'
+import { useThemeAppearance } from '../lib/themeAppearance'
 import { CaseFileLauncher } from './CaseFileLauncher'
 
 export function Navbar() {
   const lobby = useLobbyStore((s) => s.lobby)
   const leaveLobby = useLobbyStore((s) => s.leaveLobby)
+  const appearance = useThemeAppearance()
 
   return (
     <header className="navbar">
@@ -13,9 +15,11 @@ export function Navbar() {
         <Link to="/" className="navbar-brand">
           <span className="navbar-monogram">✦</span>
           <div className="navbar-titles">
-            <span className="navbar-main-title">TURDA POLICE PREFECTURE</span>
+            <span className="navbar-main-title">
+              {appearance?.branding.title ?? 'INVESTIGATION BUREAU'}
+            </span>
             <span className="navbar-sub-title">
-              Judicial Bureau • Criminal Investigation • 1926
+              {appearance?.branding.subtitle ?? 'Shared Detective Workspace'}
             </span>
           </div>
         </Link>

@@ -11,7 +11,8 @@ interface RoomSceneProps {
 export function RoomScene({ image, title, objects = [], busy, onInspect }: RoomSceneProps) {
   return (
     <div className="room-view-scene" aria-busy={busy}>
-      <img src={image} alt={title} draggable={false} />
+      {/* A new element per image: the browser must not keep showing the previous room while the next one loads. */}
+      <img key={image} src={image} alt={title} draggable={false} />
       {objects.length > 0 && (
         <svg
           className="room-object-zones"

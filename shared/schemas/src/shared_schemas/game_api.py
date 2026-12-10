@@ -58,6 +58,20 @@ class SocketAuth(Schema):
     player_token: str
 
 
+class ConnectRefusedReason(StrEnum):
+    INVALID = "invalid"
+    REMOVED = "removed"
+
+
+class ConnectRefused(Schema):
+    """Data of the `connect_error` the client gets when the handshake is refused."""
+
+    reason: ConnectRefusedReason = Field(
+        description="invalid: unknown lobby code or token; removed: a vote removed the player"
+    )
+    message: str = Field(description="Shown to the player")
+
+
 class Ack(Schema):
     ok: bool
     error: str | None = Field(default=None, description="Shown to the player when ok is false")
@@ -83,8 +97,14 @@ class LobbyStatus(StrEnum):
 class Player(Schema):
     id: Id
     name: str
-    is_host: bool
+    is_host: bool = Field(description="Passes to the next online player when the host leaves")
     connected: bool
+    offline_since: datetime | None = Field(
+        default=None, description="When the player went offline; null while connected"
+    )
+    removed: bool = Field(
+        default=False, description="Removed by a vote; can no longer rejoin the game"
+    )
     location: Id | None = Field(default=None, description="Room id, 'station', or null")
 
 
@@ -94,6 +114,10 @@ class LobbyState(Schema):
     solo: bool
     players: list[Player]
     case: CaseSummary | None = None
+    pause_ends_at: datetime | None = Field(
+        default=None,
+        description="Set only while the game is paused: when it ends as unsolved",
+    )
 
 
 class SelectCase(Schema):
@@ -101,11 +125,63 @@ class SelectCase(Schema):
 
 
 class StartGame(Schema):
-    """Empty payload. Host only; needs the case's player count, or solo mode."""
+    """Empty payload. Host only; needs 3 to 6 players, or solo mode."""
 
 
 class PresenceUpdate(Schema):
     players: list[Player]
+
+
+class GamePaused(Schema):
+    """Fewer than 3 players online: no exploring, no questions, no votes until resumed."""
+
+    ends_at: datetime = Field(
+        description="When the game ends as unsolved; the scoring timer is stopped until then"
+    )
+
+
+class GameResumed(Schema):
+    """Empty payload. 3 players are online again; the scoring timer runs again."""
+
+
+# --- removal vote -------------------------------------------------------------------
+
+
+class RemovalStatus(StrEnum):
+    PENDING = "pending"
+    PASSED = "passed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class ProposeRemoval(Schema):
+    """Start a vote to remove a player who has been offline for at least 60 s."""
+
+    player: Id
+
+
+class RemovalVote(Schema):
+    id: Id
+    target: Id
+    proposed_by: Id
+    status: RemovalStatus = Field(
+        description="cancelled: the target reconnected before the vote passed"
+    )
+    votes: dict[Id, bool] = Field(description="Player id -> accepted; only online players vote")
+    needed: int = Field(
+        description="Yes votes needed: a majority of the online players, the target excluded"
+    )
+
+
+class VoteRemoval(Schema):
+    vote: Id
+    accept: bool
+
+
+class RemovalState(Schema):
+    vote: RemovalVote | None = Field(
+        description="The open vote, or the one that just ended (see status); null: no vote"
+    )
 
 
 # --- exploration --------------------------------------------------------------------
@@ -307,7 +383,7 @@ class ScoreBreakdown(Schema):
     time_bonus: int
     unused_questions: int
     total: int
-    elapsed_seconds: int
+    elapsed_seconds: int = Field(description="Time played; paused time does not count")
 
 
 class MissedClue(Schema):
@@ -324,6 +400,15 @@ class GameResult(Schema):
     score: ScoreBreakdown
     reveal: str
     missed_clues: list[MissedClue]
+
+
+class UnsolvedResult(Schema):
+    """The pause countdown ended: the game ends as unsolved and shows the reveal."""
+
+    correct: AccusationChoices
+    reveal: str
+    missed_clues: list[MissedClue]
+    elapsed_seconds: int = Field(description="Time played; paused time does not count")
 
 
 # --- snapshot -----------------------------------------------------------------------
@@ -344,8 +429,12 @@ class GameSnapshot(Schema):
     interrogations: list[SuspectInterrogation]
     accusation_options: AccusationOptions
     accusation: AccusationProposal | None = None
+    removal: RemovalVote | None = Field(default=None, description="The open removal vote")
     # Set once the game has ended, so a player who reconnects still gets the end screen.
     result: GameResult | None = None
+    unsolved: UnsolvedResult | None = Field(
+        default=None, description="Set when the game ended unsolved after a pause"
+    )
 
 
 # --- event registry -----------------------------------------------------------------
@@ -382,8 +471,15 @@ CLIENT_EVENTS: dict[str, ClientEvent] = {
     "interrogation:ask": ClientEvent(
         Ask, "Ask a suspect (station only); uses one of the team's questions"
     ),
-    "accusation:propose": ClientEvent(AccusationChoices, "Propose the final accusation"),
+    "accusation:propose": ClientEvent(
+        AccusationChoices, "Propose the final accusation; not while a removal vote is open"
+    ),
     "accusation:vote": ClientEvent(VoteAccusation, "Accept or reject the proposal"),
+    "removal:propose": ClientEvent(
+        ProposeRemoval,
+        "Start a vote to remove a player offline for 60 s; not while an accusation vote is open",
+    ),
+    "removal:vote": ClientEvent(VoteRemoval, "Accept or reject the removal"),
 }
 
 SERVER_EVENTS: dict[str, ServerEvent] = {
@@ -399,6 +495,15 @@ SERVER_EVENTS: dict[str, ServerEvent] = {
     ),
     "accusation:state": ServerEvent(AccusationState, "Accusation proposed, voted or rejected"),
     "game:ended": ServerEvent(GameResult, "Score, correct answers, reveal and missed clues"),
+    "game:paused": ServerEvent(GamePaused, "Fewer than 3 players online; the countdown starts"),
+    "game:resumed": ServerEvent(GameResumed, "3 players online again; the game goes on"),
+    "game:unsolved": ServerEvent(
+        UnsolvedResult, "The pause countdown ended: correct answers, reveal and missed clues"
+    ),
+    "removal:state": ServerEvent(
+        RemovalState,
+        "Removal vote opened, voted, passed, failed or cancelled; a pass also sends new snapshots",
+    ),
 }
 
 
@@ -411,6 +516,7 @@ def _collect_models() -> list[type[BaseModel]]:
         LobbySession,
         CaseSummary,
         SocketAuth,
+        ConnectRefused,
     ]
     for client_event in CLIENT_EVENTS.values():
         models += [client_event.payload, client_event.ack]
@@ -445,6 +551,12 @@ def socket_events_markdown() -> str:
         "",
         "Generated from `shared_schemas.game_api`; do not edit by hand.",
         "Payload types are defined in `game-api.schema.json`.",
+        "Game rules behind these events: `docs/game-rules.md`.",
+        "",
+        "## Handshake",
+        "",
+        "The client connects with `SocketAuth` as the `auth` option. A refused handshake gives",
+        "a `connect_error` whose data is `ConnectRefused`.",
         "",
         "## Client → server",
         "",

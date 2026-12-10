@@ -68,12 +68,22 @@
     "accusation:propose": {
       "payload": "AccusationChoices",
       "ack": "Ack",
-      "description": "Propose the final accusation"
+      "description": "Propose the final accusation; not while a removal vote is open"
     },
     "accusation:vote": {
       "payload": "VoteAccusation",
       "ack": "Ack",
       "description": "Accept or reject the proposal"
+    },
+    "removal:propose": {
+      "payload": "ProposeRemoval",
+      "ack": "Ack",
+      "description": "Start a vote to remove a player offline for 60 s; not while an accusation vote is open"
+    },
+    "removal:vote": {
+      "payload": "VoteRemoval",
+      "ack": "Ack",
+      "description": "Accept or reject the removal"
     }
   },
   "server_to_client": {
@@ -116,6 +126,22 @@
     "game:ended": {
       "payload": "GameResult",
       "description": "Score, correct answers, reveal and missed clues"
+    },
+    "game:paused": {
+      "payload": "GamePaused",
+      "description": "Fewer than 3 players online; the countdown starts"
+    },
+    "game:resumed": {
+      "payload": "GameResumed",
+      "description": "3 players online again; the game goes on"
+    },
+    "game:unsolved": {
+      "payload": "UnsolvedResult",
+      "description": "The pause countdown ended: correct answers, reveal and missed clues"
+    },
+    "removal:state": {
+      "payload": "RemovalState",
+      "description": "Removal vote opened, voted, passed, failed or cancelled; a pass also sends new snapshots"
     }
   }
 }

@@ -58,7 +58,8 @@ def test_a_broken_file_is_skipped(tmp_path: Path) -> None:
 async def test_only_cases_without_errors_are_kept() -> None:
     cases = read_cases(CASES_DIR)
     assert await validated_cases(cases, FakeAIClient()) == cases
-    assert await validated_cases(cases, FakeAIClient(rejected={"vornicu_1926"})) == []
+    accepted = await validated_cases(cases, FakeAIClient(rejected={"vornicu_1926"}))
+    assert accepted == [case for case in cases if case.case_id != "vornicu_1926"]
 
 
 @pytest.mark.anyio

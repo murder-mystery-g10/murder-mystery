@@ -8,6 +8,8 @@ The case schema (`shared_schemas.case`) already rejects broken references, such 
 points to an unknown room. The rules below go further: they check the design of the mystery.
 
 The reference case is "Death at Vornicu Manor": 4 suspects, 6 rooms, 4 players.
+For the authoring, portrait, validation and playtest workflow, see the
+[case creation pipeline](case-pipeline.md).
 
 ## Clue types
 

@@ -63,11 +63,7 @@ export function InterrogationScreen({
               Investigation Board
             </button>
           )}
-          <button
-            type="button"
-            className="btn-order btn-order-primary"
-            onClick={onReturnToStation}
-          >
+          <button type="button" className="btn-order btn-order-primary" onClick={onReturnToStation}>
             Return to Police Station
           </button>
         </div>

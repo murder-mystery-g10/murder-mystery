@@ -55,3 +55,12 @@ def test_enums_are_stored_as_their_values() -> None:
     status = Base.metadata.tables["lobbies"].c.status.type
     assert status.enums == ["waiting", "playing", "finished"]
     assert status.native_enum is False
+
+
+def test_a_clue_suspect_or_quote_is_pinned_once_per_lobby() -> None:
+    indexes = {index.name: index for index in Base.metadata.tables["board_items"].indexes}
+    index = indexes["uq_board_items_one_pin_per_ref"]
+    assert index.unique
+    assert [column.name for column in index.columns] == ["lobby_id", "kind", "ref"]
+    # Notes have no ref, so any number of them fit on the board.
+    assert str(index.dialect_options["postgresql"]["where"]) == "ref IS NOT NULL"

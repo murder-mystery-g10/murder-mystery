@@ -111,6 +111,9 @@ class Lobby(Base):
     status: Mapped[LobbyStatus] = mapped_column(_enum(LobbyStatus), default=LobbyStatus.WAITING)
     solo: Mapped[bool] = mapped_column(Boolean, default=False)
     case_id: Mapped[str | None] = mapped_column(ForeignKey("cases.id"))
+    difficulty: Mapped[Difficulty] = mapped_column(
+        _enum(Difficulty), default=Difficulty.NORMAL, server_default=text("'normal'")
+    )
     created_at: Mapped[datetime] = _created_at()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -287,6 +290,9 @@ class GameResult(Base):
     )
     accusation_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("accusations.id", ondelete="CASCADE")
+    )
+    difficulty: Mapped[Difficulty] = mapped_column(
+        _enum(Difficulty), default=Difficulty.NORMAL, server_default=text("'normal'")
     )
     culprit_points: Mapped[int] = mapped_column(Integer)
     motive_points: Mapped[int] = mapped_column(Integer)

@@ -1,9 +1,12 @@
 """Lobby, game start and snapshot checks that need no database (CI has no Postgres)."""
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -12,8 +15,8 @@ from backend.models import Accusation as AccusationRow
 from backend.models import AccusationVote, InterrogationEntry, Player
 from backend.sockets import create_socket_server
 from shared_schemas.ai_api import Emotion
-from shared_schemas.case import Case
-from shared_schemas.game_api import BoardState, GameSnapshot, LobbyState, LobbyStatus
+from shared_schemas.case import Case, Difficulty, case_for_difficulty
+from shared_schemas.game_api import BoardState, GameSnapshot, LobbyState, LobbyStatus, SelectCase
 
 CASE_FILE = Path(__file__).parents[2] / "cases" / "vornicu_1926.json"
 
@@ -109,14 +112,74 @@ def test_the_notebook_shows_found_clues_with_their_room() -> None:
     assert (card.id, card.room, card.found_by) == ("K1", "kitchen", str(you))
 
 
-def test_questions_left_count_only_that_suspect() -> None:
-    case = _case()
+@pytest.mark.parametrize(
+    ("difficulty", "expected"),
+    [
+        (Difficulty.EASY, 8),
+        (Difficulty.NORMAL, 6),
+        (Difficulty.HARD, 4),
+    ],
+)
+def test_questions_left_count_only_that_suspect(difficulty: Difficulty, expected: int) -> None:
+    case = case_for_difficulty(_case(), difficulty)
     first, second = case.suspects[0].id, case.suspects[1].id
     snapshot = _snapshot(case, entries=[_entry(first), _entry(first), _entry(second)])
+
     left = {item.suspect: item.questions_left for item in snapshot.interrogations}
-    assert left[first] == case.questions_per_suspect - 2
-    assert left[second] == case.questions_per_suspect - 1
+    assert left[first] == expected - 2
+    assert left[second] == expected - 1
     assert len(left) == len(case.suspects)
+
+
+def test_snapshot_exposes_selected_difficulty() -> None:
+    case = case_for_difficulty(_case(), Difficulty.HARD)
+    lobby_state = LobbyState(
+        code="ABCD",
+        status=LobbyStatus.PLAYING,
+        solo=False,
+        players=[],
+        difficulty=Difficulty.HARD,
+    )
+
+    snapshot = _snapshot(case, lobby=lobby_state)
+
+    assert snapshot.lobby.difficulty == Difficulty.HARD
+
+
+def test_load_lobby_state_exposes_stored_difficulty(monkeypatch: pytest.MonkeyPatch) -> None:
+    game_lobby = lobby.Lobby(
+        code="ABCD",
+        status=LobbyStatus.WAITING,
+        solo=False,
+        difficulty=Difficulty.HARD,
+    )
+
+    monkeypatch.setattr(lobby, "lobby_players", AsyncMock(return_value=[]))
+
+    state = asyncio.run(lobby.load_lobby_state(None, game_lobby, set()))
+
+    assert state.difficulty == Difficulty.HARD
+
+
+def test_select_case_stores_selected_difficulty() -> None:
+    game_lobby = lobby.Lobby(
+        code="ABCD",
+        status=LobbyStatus.WAITING,
+        solo=False,
+    )
+    player = Player(lobby_id=game_lobby.id, is_host=True)
+    record = SimpleNamespace()
+
+    db = SimpleNamespace(
+        get=AsyncMock(side_effect=[game_lobby, record]),
+    )
+
+    data = SelectCase(case_id="vornicu_1926", difficulty=Difficulty.EASY)
+
+    asyncio.run(lobby.select_case(db, player, data))
+
+    assert game_lobby.case_id == "vornicu_1926"
+    assert game_lobby.difficulty == Difficulty.EASY
 
 
 def test_a_pending_accusation_shows_its_votes() -> None:

@@ -55,6 +55,10 @@ export type ClueIcon = 'letter' | 'document' | 'bottle' | 'key' | 'photo' | 'ite
 export type Text4 = string
 export type Room = string
 export type FoundBy = string
+/**
+ * Whether this clue hints at a code lock; shown only on Easy difficulty
+ */
+export type IsCodeHint = boolean
 export type Id4 = string
 export type Source1 = string
 export type Target1 = string
@@ -126,6 +130,7 @@ export type Title2 = string
 export type Text6 = string
 export type Room2 = string
 export type MissedClues = MissedClue[]
+export type Difficulty1 = 'easy' | 'normal' | 'hard'
 export type Code = string
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -133,6 +138,7 @@ export type Code = string
  */
 export type LobbyStatus = 'waiting' | 'playing' | 'finished'
 export type Solo1 = boolean
+export type Difficulty2 = 'easy' | 'normal' | 'hard'
 export type Id7 = string
 export type Name1 = string
 export type IsHost = boolean
@@ -207,6 +213,7 @@ export type AiService = boolean
 export type Room4 = string
 export type By = string
 export type CaseId1 = string
+export type Difficulty3 = 'easy' | 'normal' | 'hard'
 export type LobbyCode1 = string
 export type PlayerToken1 = string
 export type Suspect3 = string
@@ -354,6 +361,7 @@ export interface ClueCard {
   text: Text4
   room: Room
   found_by: FoundBy
+  is_code_hint?: IsCodeHint
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -466,6 +474,7 @@ export interface GameResult {
   score: ScoreBreakdown
   reveal: Reveal
   missed_clues: MissedClues
+  difficulty?: Difficulty1
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -520,6 +529,7 @@ export interface LobbyState {
   code: Code
   status: LobbyStatus
   solo: Solo1
+  difficulty?: Difficulty2
   players: Players
   case?: CaseSummary | null
 }
@@ -676,6 +686,7 @@ export interface RoomUnlocked {
  */
 export interface SelectCase {
   case_id: CaseId1
+  difficulty?: Difficulty3
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema

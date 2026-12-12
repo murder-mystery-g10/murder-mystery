@@ -27,7 +27,7 @@ from backend.models import (
     Lobby,
     Player,
 )
-from shared_schemas.case import Case
+from shared_schemas.case import Case, case_for_difficulty
 from shared_schemas.game_api import (
     AccusationChoices,
     AccusationOptions,
@@ -95,6 +95,7 @@ async def load_lobby_state(
         code=lobby.code,
         status=lobby.status,
         solo=lobby.solo,
+        difficulty=lobby.difficulty,
         players=[player_out(p, connected) for p in await lobby_players(db, lobby.id)],
         case=case_summary(record) if record else None,
     )
@@ -128,6 +129,7 @@ async def select_case(db: AsyncSession, player: Player, data: SelectCase) -> Non
     if await db.get(CaseRecord, data.case_id) is None:
         raise LobbyError("Unknown case.")
     lobby.case_id = data.case_id
+    lobby.difficulty = data.difficulty
 
 
 def assign_slots(case: Case, players: list[Player], solo: bool) -> list[str | None]:
@@ -149,7 +151,7 @@ async def start_game(db: AsyncSession, player: Player, data: StartGame) -> None:
     record = await db.get(CaseRecord, lobby.case_id) if lobby.case_id else None
     if record is None:
         raise LobbyError("Pick a case first.")
-    case = record.game_case()
+    case = case_for_difficulty(Case.model_validate(record.data), lobby.difficulty)
     players = await lobby_players(db, lobby.id)
     for each, slot in zip(players, assign_slots(case, players, lobby.solo), strict=True):
         each.slot = slot

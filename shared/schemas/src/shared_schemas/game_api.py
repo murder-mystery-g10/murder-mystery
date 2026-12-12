@@ -92,12 +92,14 @@ class LobbyState(Schema):
     code: str
     status: LobbyStatus
     solo: bool
+    difficulty: Difficulty = Difficulty.NORMAL
     players: list[Player]
     case: CaseSummary | None = None
 
 
 class SelectCase(Schema):
     case_id: Id
+    difficulty: Difficulty = Difficulty.NORMAL
 
 
 class StartGame(Schema):
@@ -125,6 +127,10 @@ class ClueCard(Schema):
     text: str
     room: Id
     found_by: Id
+    is_code_hint: bool = Field(
+        default=False,
+        description="Whether this clue hints at a code lock; shown only on Easy difficulty",
+    )
 
 
 class EnterRoom(Schema):
@@ -331,6 +337,7 @@ class GameResult(Schema):
     score: ScoreBreakdown
     reveal: str
     missed_clues: list[MissedClue]
+    difficulty: Difficulty = Difficulty.NORMAL
 
 
 # --- snapshot -----------------------------------------------------------------------

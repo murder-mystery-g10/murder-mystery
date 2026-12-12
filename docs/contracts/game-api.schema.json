@@ -647,6 +647,12 @@
           "pattern": "^[A-Za-z0-9_.-]+$",
           "title": "Found By",
           "type": "string"
+        },
+        "is_code_hint": {
+          "default": false,
+          "description": "Whether this clue hints at a code lock; shown only on Easy difficulty",
+          "title": "Is Code Hint",
+          "type": "boolean"
         }
       },
       "required": [
@@ -755,6 +761,10 @@
           },
           "title": "Missed Clues",
           "type": "array"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/Difficulty",
+          "default": "normal"
         }
       },
       "required": [
@@ -1105,6 +1115,10 @@
           "title": "Solo",
           "type": "boolean"
         },
+        "difficulty": {
+          "$ref": "#/$defs/Difficulty",
+          "default": "normal"
+        },
         "players": {
           "items": {
             "$ref": "#/$defs/Player"
@@ -1441,6 +1455,10 @@
           "pattern": "^[A-Za-z0-9_.-]+$",
           "title": "Case Id",
           "type": "string"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/Difficulty",
+          "default": "normal"
         }
       },
       "required": [

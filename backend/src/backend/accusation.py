@@ -29,7 +29,7 @@ from backend.models import (
     Player,
 )
 from backend.models import GameResult as GameResultRow
-from shared_schemas.case import Case
+from shared_schemas.case import DIFFICULTY_SETTINGS, Case, Difficulty
 from shared_schemas.game_api import (
     AccusationChoices,
     GameResult,
@@ -92,10 +92,11 @@ def everyone_accepted(
     return bool(voters) and all(player_id in accepted for player_id in voters)
 
 
-def time_bonus(elapsed_seconds: int) -> int:
+def time_bonus(elapsed_seconds: int, difficulty: Difficulty = Difficulty.NORMAL) -> int:
     """Whole minutes count: 35 min 50 s is 35 minutes."""
     minutes = elapsed_seconds // 60
-    return max(-TIME_BONUS_LIMIT, min(TIME_BONUS_LIMIT, TIME_BONUS_ZERO_AT_MINUTES - minutes))
+    zero_at = DIFFICULTY_SETTINGS[difficulty].time_bonus_zero_at_minutes
+    return max(-TIME_BONUS_LIMIT, min(TIME_BONUS_LIMIT, zero_at - minutes))
 
 
 def unused_questions(case: Case, asked_suspects: list[str]) -> int:
@@ -113,7 +114,7 @@ def score(
     culprit = CULPRIT_POINTS if chosen.culprit == correct.culprit else 0
     motive = MOTIVE_POINTS if chosen.motive == correct.motive else 0
     method = METHOD_POINTS if chosen.method == correct.method else 0
-    bonus = time_bonus(elapsed_seconds)
+    bonus = time_bonus(elapsed_seconds, case.difficulty)
     return ScoreBreakdown(
         culprit=culprit,
         motive=motive,
@@ -150,6 +151,7 @@ def game_result(
         score=breakdown,
         reveal=case.reveal,
         missed_clues=missed_clues(case, found),
+        difficulty=case.difficulty,
     )
 
 
@@ -298,6 +300,7 @@ async def _end_game(
             unused_questions_bonus=breakdown.unused_questions,
             total=breakdown.total,
             elapsed_seconds=breakdown.elapsed_seconds,
+            difficulty=lobby.difficulty,
         )
     )
     return game_result(case, chosen, breakdown, await _found_clues(db, lobby.id))
@@ -313,7 +316,14 @@ async def load_result(db: AsyncSession, game: exploration.Game) -> GameResult | 
     chosen = AccusationChoices(
         culprit=accepted.culprit, motive=accepted.motive, method=accepted.method
     )
-    return game_result(game.case, chosen, stored_score(row), await _found_clues(db, game.lobby.id))
+    result = game_result(
+        game.case,
+        chosen,
+        stored_score(row),
+        await _found_clues(db, game.lobby.id),
+    )
+    result.difficulty = row.difficulty
+    return result
 
 
 async def _found_clues(db: AsyncSession, lobby_id: uuid.UUID) -> set[str]:

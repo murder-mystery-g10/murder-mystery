@@ -1,25 +1,21 @@
-# Game rules: disconnect, pause, reconnect and room redistribution
+# Game rules: lobby and disconnect
 
-Game rules every disconnect-related issue follows.
+Rules for leaving the lobby and for players who drop during a game. Demo 2 stays on the case's
+player count (4) plus solo; 3-6 players comes later.
 
 ## Rules
 
-1. Minimum 3 players per game, maximum 6. The lobby cannot start with fewer than 3.
-2. Grace period: a player who drops (refresh, network) shows as offline. For the first 60 s
-   nothing else happens; they can reconnect and continue exactly where they were (same rooms,
-   same notebook).
-3. Removal vote: after 60 s offline, any online player can start a vote "Remove X and share
-   their rooms?". Majority of the online players decides. Until the vote passes, X can still
-   reconnect.
-4. After a removal: X can no longer rejoin the game. X's rooms are redistributed among the
-   online players so every room has at least one online player. X's notebook clues and keys are
-   moved to the shared board, so nothing is lost.
-5. Pause: if fewer than 3 players are online, the game pauses (no exploring, no questions, no
-   votes) and a 5 min countdown starts. If someone reconnects and there are 3 online again, the
-   game resumes. If the countdown ends, the game ends as unsolved and shows the reveal.
-6. The scoring timer stops while the game is paused.
-7. Host leaves: the host role passes to the next online player (lobby and in game).
-8. A removal vote and an accusation vote cannot run at the same time.
+1. Lobby: a player can leave (removed from the waiting lobby); the host can kick a player; if the
+   host leaves, the next player (join order) becomes host.
+2. In game, a player who drops shows as offline; for 60 s nothing else happens and they can come
+   back exactly where they were.
+3. After 60 s offline, their rooms open automatically to the online players and their notebook
+   clues go to the board. No vote.
+4. They can always reconnect; their rooms stay shared.
+5. Under 3 players online the game pauses (no exploring, questions or votes) with a 5 min
+   countdown; back to 3 online resumes it; at 0 the game ends unsolved with the reveal.
+6. The scoring timer stops while paused.
+7. Host role passes to the next online player in game too.
 
 ## Socket events
 
@@ -28,10 +24,10 @@ The events and payloads are in [contracts/socket-events.md](contracts/socket-eve
 
 | Rule | Events and fields |
 |---|---|
+| 1 | `lobby:leave`, `lobby:kick`, `lobby:kicked`; `is_host` in `lobby:state` |
 | 2 | `connected`, `offline_since` in `lobby:state` and `presence:update`; `game:snapshot` on reconnect |
-| 3 | `removal:propose`, `removal:vote`, `removal:state` |
-| 4 | `removed` on the player; refused handshake with `ConnectRefused` reason `removed`; new `game:snapshot` for everyone |
+| 3 | `rooms_shared` on the player; new `game:snapshot` for everyone |
+| 4 | `game:snapshot` on reconnect; `rooms_shared` stays true |
 | 5 | `pause_ends_at` in `lobby:state`, set only while paused; `game:paused`, `game:resumed`, `game:unsolved` |
 | 6 | `elapsed_seconds` without the paused time |
 | 7 | `is_host` in `lobby:state` and `presence:update` |
-| 8 | the ack of `removal:propose` and `accusation:propose` |

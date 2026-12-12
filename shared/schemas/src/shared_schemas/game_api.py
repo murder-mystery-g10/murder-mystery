@@ -58,20 +58,6 @@ class SocketAuth(Schema):
     player_token: str
 
 
-class ConnectRefusedReason(StrEnum):
-    INVALID = "invalid"
-    REMOVED = "removed"
-
-
-class ConnectRefused(Schema):
-    """Data of the `connect_error` the client gets when the handshake is refused."""
-
-    reason: ConnectRefusedReason = Field(
-        description="invalid: unknown lobby code or token; removed: a vote removed the player"
-    )
-    message: str = Field(description="Shown to the player")
-
-
 class Ack(Schema):
     ok: bool
     error: str | None = Field(default=None, description="Shown to the player when ok is false")
@@ -97,13 +83,18 @@ class LobbyStatus(StrEnum):
 class Player(Schema):
     id: Id
     name: str
-    is_host: bool = Field(description="Passes to the next online player when the host leaves")
+    is_host: bool = Field(
+        description="Passes on when the host leaves: next player in join order in the lobby, "
+        "next online player in game"
+    )
     connected: bool
     offline_since: datetime | None = Field(
         default=None, description="When the player went offline; null while connected"
     )
-    removed: bool = Field(
-        default=False, description="Removed by a vote; can no longer rejoin the game"
+    rooms_shared: bool = Field(
+        default=False,
+        description="Offline for 60 s: their rooms are open to the online players and their "
+        "notebook clues are on the board; stays true after they reconnect",
     )
     location: Id | None = Field(default=None, description="Room id, 'station', or null")
 
@@ -125,7 +116,19 @@ class SelectCase(Schema):
 
 
 class StartGame(Schema):
-    """Empty payload. Host only; needs 3 to 6 players, or solo mode."""
+    """Empty payload. Host only; needs the case's player count, or solo mode."""
+
+
+class LeaveLobby(Schema):
+    """Empty payload. Leave a lobby that is still waiting; the host role passes on."""
+
+
+class KickPlayer(Schema):
+    player: Id = Field(description="Id of the player to remove from the lobby")
+
+
+class Kicked(Schema):
+    """Empty payload. The host removed you from the lobby; your token no longer works."""
 
 
 class PresenceUpdate(Schema):
@@ -142,46 +145,6 @@ class GamePaused(Schema):
 
 class GameResumed(Schema):
     """Empty payload. 3 players are online again; the scoring timer runs again."""
-
-
-# --- removal vote -------------------------------------------------------------------
-
-
-class RemovalStatus(StrEnum):
-    PENDING = "pending"
-    PASSED = "passed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-
-
-class ProposeRemoval(Schema):
-    """Start a vote to remove a player who has been offline for at least 60 s."""
-
-    player: Id
-
-
-class RemovalVote(Schema):
-    id: Id
-    target: Id
-    proposed_by: Id
-    status: RemovalStatus = Field(
-        description="cancelled: the target reconnected before the vote passed"
-    )
-    votes: dict[Id, bool] = Field(description="Player id -> accepted; only online players vote")
-    needed: int = Field(
-        description="Yes votes needed: a majority of the online players, the target excluded"
-    )
-
-
-class VoteRemoval(Schema):
-    vote: Id
-    accept: bool
-
-
-class RemovalState(Schema):
-    vote: RemovalVote | None = Field(
-        description="The open vote, or the one that just ended (see status); null: no vote"
-    )
 
 
 # --- exploration --------------------------------------------------------------------
@@ -436,7 +399,6 @@ class GameSnapshot(Schema):
     interrogations: list[SuspectInterrogation]
     accusation_options: AccusationOptions
     accusation: AccusationProposal | None = None
-    removal: RemovalVote | None = Field(default=None, description="The open removal vote")
     # Set once the game has ended, so a player who reconnects still gets the end screen.
     result: GameResult | None = None
     unsolved: UnsolvedResult | None = Field(
@@ -464,6 +426,8 @@ CLIENT_EVENTS: dict[str, ClientEvent] = {
     "system:ping": ClientEvent(Ping, "Connectivity check", ack=Pong),
     "lobby:select_case": ClientEvent(SelectCase, "Host picks the case"),
     "lobby:start": ClientEvent(StartGame, "Host starts the game"),
+    "lobby:leave": ClientEvent(LeaveLobby, "Leave the lobby before the game starts"),
+    "lobby:kick": ClientEvent(KickPlayer, "Host removes a player from the lobby"),
     "room:enter": ClientEvent(EnterRoom, "Move to one of your rooms, or to the station"),
     "room:unlock": ClientEvent(UnlockRoom, "Use a key from your notebook or enter a code"),
     "object:inspect": ClientEvent(
@@ -478,20 +442,17 @@ CLIENT_EVENTS: dict[str, ClientEvent] = {
     "interrogation:ask": ClientEvent(
         Ask, "Ask a suspect (station only); uses one of the team's questions"
     ),
-    "accusation:propose": ClientEvent(
-        AccusationChoices, "Propose the final accusation; not while a removal vote is open"
-    ),
+    "accusation:propose": ClientEvent(AccusationChoices, "Propose the final accusation"),
     "accusation:vote": ClientEvent(VoteAccusation, "Accept or reject the proposal"),
-    "removal:propose": ClientEvent(
-        ProposeRemoval,
-        "Start a vote to remove a player offline for 60 s; not while an accusation vote is open",
-    ),
-    "removal:vote": ClientEvent(VoteRemoval, "Accept or reject the removal"),
 }
 
 SERVER_EVENTS: dict[str, ServerEvent] = {
     "lobby:state": ServerEvent(LobbyState, "Lobby changed; sent to everyone in it"),
-    "game:snapshot": ServerEvent(GameSnapshot, "Full personal state, at start and on reconnect"),
+    "lobby:kicked": ServerEvent(Kicked, "Sent to a player the host removed from the lobby"),
+    "game:snapshot": ServerEvent(
+        GameSnapshot,
+        "Full personal state, at start, on reconnect and to everyone when rooms are shared",
+    ),
     "presence:update": ServerEvent(PresenceUpdate, "Who is where (top bar)"),
     "room:unlocked": ServerEvent(RoomUnlocked, "A door opened for everyone with access"),
     "board:state": ServerEvent(BoardState, "The whole board, after every change"),
@@ -507,10 +468,6 @@ SERVER_EVENTS: dict[str, ServerEvent] = {
     "game:unsolved": ServerEvent(
         UnsolvedResult, "The pause countdown ended: correct answers, reveal and missed clues"
     ),
-    "removal:state": ServerEvent(
-        RemovalState,
-        "Removal vote opened, voted, passed, failed or cancelled; a pass also sends new snapshots",
-    ),
 }
 
 
@@ -523,7 +480,6 @@ def _collect_models() -> list[type[BaseModel]]:
         LobbySession,
         CaseSummary,
         SocketAuth,
-        ConnectRefused,
     ]
     for client_event in CLIENT_EVENTS.values():
         models += [client_event.payload, client_event.ack]
@@ -559,11 +515,6 @@ def socket_events_markdown() -> str:
         "Generated from `shared_schemas.game_api`; do not edit by hand.",
         "Payload types are defined in `game-api.schema.json`.",
         "Game rules behind these events: `docs/game-rules.md`.",
-        "",
-        "## Handshake",
-        "",
-        "The client connects with `SocketAuth` as the `auth` option. A refused handshake gives",
-        "a `connect_error` whose data is `ConnectRefused`.",
         "",
         "## Client → server",
         "",

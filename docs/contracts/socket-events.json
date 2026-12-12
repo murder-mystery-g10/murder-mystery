@@ -15,6 +15,16 @@
       "ack": "Ack",
       "description": "Host starts the game"
     },
+    "lobby:leave": {
+      "payload": "LeaveLobby",
+      "ack": "Ack",
+      "description": "Leave the lobby before the game starts"
+    },
+    "lobby:kick": {
+      "payload": "KickPlayer",
+      "ack": "Ack",
+      "description": "Host removes a player from the lobby"
+    },
     "room:enter": {
       "payload": "EnterRoom",
       "ack": "Ack",
@@ -68,22 +78,12 @@
     "accusation:propose": {
       "payload": "AccusationChoices",
       "ack": "Ack",
-      "description": "Propose the final accusation; not while a removal vote is open"
+      "description": "Propose the final accusation"
     },
     "accusation:vote": {
       "payload": "VoteAccusation",
       "ack": "Ack",
       "description": "Accept or reject the proposal"
-    },
-    "removal:propose": {
-      "payload": "ProposeRemoval",
-      "ack": "Ack",
-      "description": "Start a vote to remove a player offline for 60 s; not while an accusation vote is open"
-    },
-    "removal:vote": {
-      "payload": "VoteRemoval",
-      "ack": "Ack",
-      "description": "Accept or reject the removal"
     }
   },
   "server_to_client": {
@@ -91,9 +91,13 @@
       "payload": "LobbyState",
       "description": "Lobby changed; sent to everyone in it"
     },
+    "lobby:kicked": {
+      "payload": "Kicked",
+      "description": "Sent to a player the host removed from the lobby"
+    },
     "game:snapshot": {
       "payload": "GameSnapshot",
-      "description": "Full personal state, at start and on reconnect"
+      "description": "Full personal state, at start, on reconnect and to everyone when rooms are shared"
     },
     "presence:update": {
       "payload": "PresenceUpdate",
@@ -138,10 +142,6 @@
     "game:unsolved": {
       "payload": "UnsolvedResult",
       "description": "The pause countdown ended: correct answers, reveal and missed clues"
-    },
-    "removal:state": {
-      "payload": "RemovalState",
-      "description": "Removal vote opened, voted, passed, failed or cancelled; a pass also sends new snapshots"
     }
   }
 }

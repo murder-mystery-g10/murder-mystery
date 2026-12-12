@@ -10,6 +10,10 @@ export interface ClientToServerEvents {
   'lobby:select_case': (payload: Api.SelectCase, ack: (response: Api.Ack) => void) => void
   /** Host starts the game */
   'lobby:start': (payload: Api.StartGame, ack: (response: Api.Ack) => void) => void
+  /** Leave the lobby before the game starts */
+  'lobby:leave': (payload: Api.LeaveLobby, ack: (response: Api.Ack) => void) => void
+  /** Host removes a player from the lobby */
+  'lobby:kick': (payload: Api.KickPlayer, ack: (response: Api.Ack) => void) => void
   /** Move to one of your rooms, or to the station */
   'room:enter': (payload: Api.EnterRoom, ack: (response: Api.Ack) => void) => void
   /** Use a key from your notebook or enter a code */
@@ -30,21 +34,19 @@ export interface ClientToServerEvents {
   'board:remove': (payload: Api.BoardRemove, ack: (response: Api.Ack) => void) => void
   /** Ask a suspect (station only); uses one of the team's questions */
   'interrogation:ask': (payload: Api.Ask, ack: (response: Api.Ack) => void) => void
-  /** Propose the final accusation; not while a removal vote is open */
+  /** Propose the final accusation */
   'accusation:propose': (payload: Api.AccusationChoices, ack: (response: Api.Ack) => void) => void
   /** Accept or reject the proposal */
   'accusation:vote': (payload: Api.VoteAccusation, ack: (response: Api.Ack) => void) => void
-  /** Start a vote to remove a player offline for 60 s; not while an accusation vote is open */
-  'removal:propose': (payload: Api.ProposeRemoval, ack: (response: Api.Ack) => void) => void
-  /** Accept or reject the removal */
-  'removal:vote': (payload: Api.VoteRemoval, ack: (response: Api.Ack) => void) => void
 }
 
 /** Events the server emits. */
 export interface ServerToClientEvents {
   /** Lobby changed; sent to everyone in it */
   'lobby:state': (payload: Api.LobbyState) => void
-  /** Full personal state, at start and on reconnect */
+  /** Sent to a player the host removed from the lobby */
+  'lobby:kicked': (payload: Api.Kicked) => void
+  /** Full personal state, at start, on reconnect and to everyone when rooms are shared */
   'game:snapshot': (payload: Api.GameSnapshot) => void
   /** Who is where (top bar) */
   'presence:update': (payload: Api.PresenceUpdate) => void
@@ -68,6 +70,4 @@ export interface ServerToClientEvents {
   'game:resumed': (payload: Api.GameResumed) => void
   /** The pause countdown ended: correct answers, reveal and missed clues */
   'game:unsolved': (payload: Api.UnsolvedResult) => void
-  /** Removal vote opened, voted, passed, failed or cancelled; a pass also sends new snapshots */
-  'removal:state': (payload: Api.RemovalState) => void
 }

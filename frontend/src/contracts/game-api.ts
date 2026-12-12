@@ -99,19 +99,6 @@ export type MinPlayers = number
  */
 export type MaxPlayers = number
 export type Summary1 = string
-/**
- * invalid: unknown lobby code or token; removed: a vote removed the player
- */
-export type ConnectRefusedReason = 'invalid' | 'removed'
-/**
- * Shown to the player
- */
-export type Message = string
-/**
- * This interface was referenced by `GameApi`'s JSON-Schema
- * via the `definition` "ConnectRefusedReason".
- */
-export type ConnectRefusedReason1 = 'invalid' | 'removed'
 export type PlayerName = string
 /**
  * Solo test mode: one player sees every room
@@ -156,7 +143,7 @@ export type Solo1 = boolean
 export type Id7 = string
 export type Name1 = string
 /**
- * Passes to the next online player when the host leaves
+ * Passes on when the host leaves: next player in join order in the lobby, next online player in game
  */
 export type IsHost = boolean
 export type Connected = boolean
@@ -165,9 +152,9 @@ export type Connected = boolean
  */
 export type OfflineSince = string | null
 /**
- * Removed by a vote; can no longer rejoin the game
+ * Offline for 60 s: their rooms are open to the online players and their notebook clues are on the board; stays true after they reconnect
  */
-export type Removed = boolean
+export type RoomsShared = boolean
 /**
  * Room id, 'station', or null
  */
@@ -210,17 +197,6 @@ export type Answer = string
 export type Intensity = number
 export type Entries = InterrogationEntry[]
 export type Interrogations = SuspectInterrogation[]
-export type Id10 = string
-export type Target2 = string
-export type ProposedBy1 = string
-/**
- * cancelled: the target reconnected before the vote passed
- */
-export type RemovalStatus = 'pending' | 'passed' | 'failed' | 'cancelled'
-/**
- * Yes votes needed: a majority of the online players, the target excluded
- */
-export type Needed = number
 export type Reveal1 = string
 export type MissedClues1 = MissedClue[]
 /**
@@ -246,22 +222,20 @@ export type Text7 = string | null
 export type Object = string
 export type QuestionsLeft1 = number
 export type PlayerName1 = string
+/**
+ * Id of the player to remove from the lobby
+ */
+export type Player1 = string
 export type LobbyCode = string
 export type PlayerId = string
 /**
  * Secret; sent as auth in the Socket.IO handshake
  */
 export type PlayerToken = string
-export type Message1 = 'pong'
+export type Message = 'pong'
 export type Players1 = Player[]
-export type Player1 = string
 export type Database = boolean
 export type AiService = boolean
-/**
- * This interface was referenced by `GameApi`'s JSON-Schema
- * via the `definition` "RemovalStatus".
- */
-export type RemovalStatus1 = 'pending' | 'passed' | 'failed' | 'cancelled'
 export type Room4 = string
 export type By = string
 export type CaseId1 = string
@@ -272,7 +246,7 @@ export type Suspect4 = string
 /**
  * E.g. 'The suspect refuses to speak for now'
  */
-export type Message2 = string
+export type Message1 = string
 export type Room5 = string
 /**
  * Key lock: a key from your notebook
@@ -284,8 +258,6 @@ export type KeyClue = string | null
 export type Code1 = string | null
 export type Proposal = string
 export type Accept = boolean
-export type Vote = string
-export type Accept1 = boolean
 
 export interface GameApi {
   [k: string]: unknown
@@ -502,16 +474,6 @@ export interface CaseSummary {
   summary: Summary1
 }
 /**
- * Data of the `connect_error` the client gets when the handshake is refused.
- *
- * This interface was referenced by `GameApi`'s JSON-Schema
- * via the `definition` "ConnectRefused".
- */
-export interface ConnectRefused {
-  reason: ConnectRefusedReason
-  message: Message
-}
-/**
  * This interface was referenced by `GameApi`'s JSON-Schema
  * via the `definition` "CreateLobbyRequest".
  */
@@ -596,10 +558,6 @@ export interface GameSnapshot {
   interrogations: Interrogations
   accusation_options: AccusationOptions
   accusation?: AccusationProposal | null
-  /**
-   * The open removal vote
-   */
-  removal?: RemovalVote | null
   result?: GameResult | null
   /**
    * Set when the game ended unsolved after a pause
@@ -628,7 +586,7 @@ export interface Player {
   is_host: IsHost
   connected: Connected
   offline_since?: OfflineSince
-  removed?: Removed
+  rooms_shared?: RoomsShared
   location?: Location
 }
 /**
@@ -675,28 +633,6 @@ export interface InterrogationEntry {
   answer: Answer
   emotion: Emotion
   intensity: Intensity
-}
-/**
- * This interface was referenced by `GameApi`'s JSON-Schema
- * via the `definition` "RemovalVote".
- */
-export interface RemovalVote {
-  id: Id10
-  target: Target2
-  proposed_by: ProposedBy1
-  status: RemovalStatus
-  votes: Votes1
-  needed: Needed
-}
-/**
- * Player id -> accepted; only online players vote
- */
-export interface Votes1 {
-  /**
-   * This interface was referenced by `Votes1`'s JSON-Schema definition
-   * via the `patternProperty` "^[A-Za-z0-9_.-]+$".
-   */
-  [k: string]: boolean
 }
 /**
  * The pause countdown ended: the game ends as unsolved and shows the reveal.
@@ -755,6 +691,27 @@ export interface JoinLobbyRequest {
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "KickPlayer".
+ */
+export interface KickPlayer {
+  player: Player1
+}
+/**
+ * Empty payload. The host removed you from the lobby; your token no longer works.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "Kicked".
+ */
+export interface Kicked {}
+/**
+ * Empty payload. Leave a lobby that is still waiting; the host role passes on.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "LeaveLobby".
+ */
+export interface LeaveLobby {}
+/**
+ * This interface was referenced by `GameApi`'s JSON-Schema
  * via the `definition` "LobbySession".
  */
 export interface LobbySession {
@@ -774,7 +731,7 @@ export interface Ping {}
  * via the `definition` "Pong".
  */
 export interface Pong {
-  message: Message1
+  message: Message
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -782,15 +739,6 @@ export interface Pong {
  */
 export interface PresenceUpdate {
   players: Players1
-}
-/**
- * Start a vote to remove a player who has been offline for at least 60 s.
- *
- * This interface was referenced by `GameApi`'s JSON-Schema
- * via the `definition` "ProposeRemoval".
- */
-export interface ProposeRemoval {
-  player: Player1
 }
 /**
  * Response of the backend's GET /api/health/ready; HTTP 503 when a dependency is down.
@@ -801,16 +749,6 @@ export interface ProposeRemoval {
 export interface ReadinessResponse {
   database: Database
   ai_service: AiService
-}
-/**
- * This interface was referenced by `GameApi`'s JSON-Schema
- * via the `definition` "RemovalState".
- */
-export interface RemovalState {
-  /**
-   * The open vote, or the one that just ended (see status); null: no vote
-   */
-  vote: RemovalVote | null
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -836,7 +774,7 @@ export interface SocketAuth {
   player_token: PlayerToken1
 }
 /**
- * Empty payload. Host only; needs 3 to 6 players, or solo mode.
+ * Empty payload. Host only; needs the case's player count, or solo mode.
  *
  * This interface was referenced by `GameApi`'s JSON-Schema
  * via the `definition` "StartGame".
@@ -855,7 +793,7 @@ export interface SuspectRef {
  */
 export interface SuspectUnavailable {
   suspect: Suspect4
-  message: Message2
+  message: Message1
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -873,12 +811,4 @@ export interface UnlockRoom {
 export interface VoteAccusation {
   proposal: Proposal
   accept: Accept
-}
-/**
- * This interface was referenced by `GameApi`'s JSON-Schema
- * via the `definition` "VoteRemoval".
- */
-export interface VoteRemoval {
-  vote: Vote
-  accept: Accept1
 }

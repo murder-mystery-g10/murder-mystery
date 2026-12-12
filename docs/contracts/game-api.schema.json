@@ -672,35 +672,6 @@
       "title": "ClueIcon",
       "type": "string"
     },
-    "ConnectRefused": {
-      "additionalProperties": false,
-      "description": "Data of the `connect_error` the client gets when the handshake is refused.",
-      "properties": {
-        "reason": {
-          "$ref": "#/$defs/ConnectRefusedReason",
-          "description": "invalid: unknown lobby code or token; removed: a vote removed the player"
-        },
-        "message": {
-          "description": "Shown to the player",
-          "title": "Message",
-          "type": "string"
-        }
-      },
-      "required": [
-        "reason",
-        "message"
-      ],
-      "title": "ConnectRefused",
-      "type": "object"
-    },
-    "ConnectRefusedReason": {
-      "enum": [
-        "invalid",
-        "removed"
-      ],
-      "title": "ConnectRefusedReason",
-      "type": "string"
-    },
     "CreateLobbyRequest": {
       "additionalProperties": false,
       "properties": {
@@ -893,18 +864,6 @@
             }
           ],
           "default": null
-        },
-        "removal": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RemovalVote"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The open removal vote"
         },
         "result": {
           "anyOf": [
@@ -1140,6 +1099,38 @@
       "title": "JoinLobbyRequest",
       "type": "object"
     },
+    "KickPlayer": {
+      "additionalProperties": false,
+      "properties": {
+        "player": {
+          "description": "Id of the player to remove from the lobby",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Player",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player"
+      ],
+      "title": "KickPlayer",
+      "type": "object"
+    },
+    "Kicked": {
+      "additionalProperties": false,
+      "description": "Empty payload. The host removed you from the lobby; your token no longer works.",
+      "properties": {},
+      "title": "Kicked",
+      "type": "object"
+    },
+    "LeaveLobby": {
+      "additionalProperties": false,
+      "description": "Empty payload. Leave a lobby that is still waiting; the host role passes on.",
+      "properties": {},
+      "title": "LeaveLobby",
+      "type": "object"
+    },
     "LobbySession": {
       "additionalProperties": false,
       "properties": {
@@ -1325,7 +1316,7 @@
           "type": "string"
         },
         "is_host": {
-          "description": "Passes to the next online player when the host leaves",
+          "description": "Passes on when the host leaves: next player in join order in the lobby, next online player in game",
           "title": "Is Host",
           "type": "boolean"
         },
@@ -1347,10 +1338,10 @@
           "description": "When the player went offline; null while connected",
           "title": "Offline Since"
         },
-        "removed": {
+        "rooms_shared": {
           "default": false,
-          "description": "Removed by a vote; can no longer rejoin the game",
-          "title": "Removed",
+          "description": "Offline for 60 s: their rooms are open to the online players and their notebook clues are on the board; stays true after they reconnect",
+          "title": "Rooms Shared",
           "type": "boolean"
         },
         "location": {
@@ -1411,24 +1402,6 @@
       "title": "PresenceUpdate",
       "type": "object"
     },
-    "ProposeRemoval": {
-      "additionalProperties": false,
-      "description": "Start a vote to remove a player who has been offline for at least 60 s.",
-      "properties": {
-        "player": {
-          "maxLength": 64,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_.-]+$",
-          "title": "Player",
-          "type": "string"
-        }
-      },
-      "required": [
-        "player"
-      ],
-      "title": "ProposeRemoval",
-      "type": "object"
-    },
     "ReadinessResponse": {
       "additionalProperties": false,
       "description": "Response of the backend's GET /api/health/ready; HTTP 503 when a dependency is down.",
@@ -1447,96 +1420,6 @@
         "ai_service"
       ],
       "title": "ReadinessResponse",
-      "type": "object"
-    },
-    "RemovalState": {
-      "additionalProperties": false,
-      "properties": {
-        "vote": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RemovalVote"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The open vote, or the one that just ended (see status); null: no vote"
-        }
-      },
-      "required": [
-        "vote"
-      ],
-      "title": "RemovalState",
-      "type": "object"
-    },
-    "RemovalStatus": {
-      "enum": [
-        "pending",
-        "passed",
-        "failed",
-        "cancelled"
-      ],
-      "title": "RemovalStatus",
-      "type": "string"
-    },
-    "RemovalVote": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_.-]+$",
-          "title": "Id",
-          "type": "string"
-        },
-        "target": {
-          "maxLength": 64,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_.-]+$",
-          "title": "Target",
-          "type": "string"
-        },
-        "proposed_by": {
-          "maxLength": 64,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_.-]+$",
-          "title": "Proposed By",
-          "type": "string"
-        },
-        "status": {
-          "$ref": "#/$defs/RemovalStatus",
-          "description": "cancelled: the target reconnected before the vote passed"
-        },
-        "votes": {
-          "description": "Player id -> accepted; only online players vote",
-          "patternProperties": {
-            "^[A-Za-z0-9_.-]+$": {
-              "type": "boolean"
-            }
-          },
-          "propertyNames": {
-            "maxLength": 64,
-            "minLength": 1
-          },
-          "title": "Votes",
-          "type": "object"
-        },
-        "needed": {
-          "description": "Yes votes needed: a majority of the online players, the target excluded",
-          "title": "Needed",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "target",
-        "proposed_by",
-        "status",
-        "votes",
-        "needed"
-      ],
-      "title": "RemovalVote",
       "type": "object"
     },
     "RoomAccess": {
@@ -1691,7 +1574,7 @@
     },
     "StartGame": {
       "additionalProperties": false,
-      "description": "Empty payload. Host only; needs 3 to 6 players, or solo mode.",
+      "description": "Empty payload. Host only; needs the case's player count, or solo mode.",
       "properties": {},
       "title": "StartGame",
       "type": "object"
@@ -1940,28 +1823,6 @@
         "accept"
       ],
       "title": "VoteAccusation",
-      "type": "object"
-    },
-    "VoteRemoval": {
-      "additionalProperties": false,
-      "properties": {
-        "vote": {
-          "maxLength": 64,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9_.-]+$",
-          "title": "Vote",
-          "type": "string"
-        },
-        "accept": {
-          "title": "Accept",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "vote",
-        "accept"
-      ],
-      "title": "VoteRemoval",
       "type": "object"
     }
   },

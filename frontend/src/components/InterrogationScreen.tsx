@@ -20,7 +20,13 @@ function quoteTitle(speaker: string, answer: string): string {
   return `${speaker}: “${short}”`
 }
 
-export function InterrogationScreen({ onReturnToStation }: { onReturnToStation: () => void }) {
+export function InterrogationScreen({
+  onReturnToStation,
+  onOpenBoard,
+}: {
+  onReturnToStation: () => void
+  onOpenBoard?: () => void
+}) {
   const snapshot = useGameStore((state) => state.snapshot)
   const statuses = useGameStore((state) => state.interrogationStatus)
   const askQuestion = useGameStore((state) => state.askQuestion)
@@ -51,9 +57,20 @@ export function InterrogationScreen({ onReturnToStation }: { onReturnToStation: 
             Interrogation room
           </h2>
         </div>
-        <button type="button" className="btn-order btn-order-secondary" onClick={onReturnToStation}>
-          Return to Police Station
-        </button>
+        <div className="investigation-board-header-actions">
+          {onOpenBoard && (
+            <button type="button" className="btn-order btn-order-primary" onClick={onOpenBoard}>
+              Investigation Board
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-order btn-order-primary"
+            onClick={onReturnToStation}
+          >
+            Return to Police Station
+          </button>
+        </div>
       </header>
       <nav className="interrogation-suspects" aria-label="Choose a suspect">
         {snapshot.suspects.map((item) => {

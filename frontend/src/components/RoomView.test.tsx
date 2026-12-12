@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClueCard, RoomAccess } from '../contracts/game-api'
 import * as socketLib from '../lib/socket'
 import { useGameStore } from '../stores/gameStore'
@@ -49,6 +49,15 @@ async function expectRoom(name: string, file: string) {
 }
 
 describe('RoomView', () => {
+  beforeAll(() => {
+    // InvestigationBoard uses React Flow, which measures its canvas with ResizeObserver.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  })
+
   beforeEach(() => {
     vi.spyOn(socketLib, 'emitEnterRoom').mockResolvedValue({ ok: true })
   })
@@ -149,6 +158,26 @@ describe('RoomView', () => {
       await expectRoom('Police station', 'interrogation_room.webp')
       // The door is open: one click on the room now enters it.
       expect(nav().getByRole('button', { name: 'Greenhouse' })).toBeEnabled()
+    })
+  })
+
+  describe('station tools navigation', () => {
+    it('switches directly between interrogation room and investigation board in one click', async () => {
+      setup('station', [open('hall')])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Interrogation Room' }))
+      expect(screen.getByRole('heading', { level: 2, name: 'Interrogation room' })).toBeVisible()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Investigation Board' }))
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Investigation board' }),
+      ).toBeVisible()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Interrogation Room' }))
+      expect(screen.getByRole('heading', { level: 2, name: 'Interrogation room' })).toBeVisible()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Return to Police Station' }))
+      expect(screen.getByRole('heading', { level: 2, name: 'Police Station Tools' })).toBeVisible()
     })
   })
 })

@@ -8,10 +8,12 @@ notebooks are personal, so the board is how the team shares what each player fou
 import uuid
 
 from sqlalchemy import and_, delete, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend import exploration
 from backend.models import (
+    ONE_PIN_PER_REF,
     BoardItem,
     BoardLink,
     CaseRecord,
@@ -42,11 +44,20 @@ class BoardError(Exception):
     """A board rule was broken. The message is shown to the player."""
 
 
+ALREADY_PINNED = "Already on the board."
+
+
 def _parse_id(value: str) -> uuid.UUID:
     try:
         return uuid.UUID(value)
     except ValueError:
         raise BoardError("The item is not on the board.") from None
+
+
+def _is_duplicate_pin(error: IntegrityError) -> bool:
+    """Whether an insert broke the one-pin-per-item index, rather than another constraint."""
+    # asyncpg's error, which names the constraint, is the cause of the DB-API error.
+    return getattr(error.orig.__cause__, "constraint_name", None) == ONE_PIN_PER_REF
 
 
 async def load_board(db: AsyncSession, lobby_id: uuid.UUID, case: Case | None = None) -> BoardState:
@@ -127,16 +138,33 @@ async def pin(db: AsyncSession, player: Player, data: BoardPin) -> None:
         entry = await db.get(InterrogationEntry, _parse_id(data.ref))
         if entry is None or entry.lobby_id != player.lobby_id:
             raise BoardError("Unknown quote.")
+    kind = BoardItemKind(data.kind)
+    existing = await db.scalar(
+        select(BoardItem.id).where(
+            BoardItem.lobby_id == player.lobby_id,
+            BoardItem.kind == kind,
+            BoardItem.ref == data.ref,
+        )
+    )
+    if existing is not None:
+        raise BoardError(ALREADY_PINNED)
     db.add(
         BoardItem(
             lobby_id=player.lobby_id,
-            kind=BoardItemKind(data.kind),
+            kind=kind,
             ref=data.ref,
             x=data.x,
             y=data.y,
             added_by=player.id,
         )
     )
+    try:
+        # The unique index catches a teammate pinning the same item a moment earlier.
+        await db.flush()
+    except IntegrityError as error:
+        if not _is_duplicate_pin(error):
+            raise
+        raise BoardError(ALREADY_PINNED) from None
 
 
 async def add_note(db: AsyncSession, player: Player, data: BoardAddNote) -> None:

@@ -275,7 +275,10 @@ async def _end_game(
     lobby, case = game.lobby, game.case
     now = datetime.now(UTC)
     assert lobby.started_at is not None, "a game in progress has a start time"
-    elapsed_seconds = int((now - lobby.started_at).total_seconds())
+    elapsed_seconds = max(
+        0,
+        int((now - lobby.started_at).total_seconds()) - (lobby.total_paused_seconds or 0),
+    )
     asked = await db.scalars(
         select(InterrogationEntry.suspect).where(InterrogationEntry.lobby_id == lobby.id)
     )

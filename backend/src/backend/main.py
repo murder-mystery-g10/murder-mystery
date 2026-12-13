@@ -30,7 +30,11 @@ def create_app(settings: Settings | None = None) -> socketio.ASGIApp:
         library = asyncio.create_task(
             load_library_in_background(app.state.engine, app.state.ai_client, settings.cases_dir)
         )
+        lifecycle = asyncio.create_task(sio.lifecycle_worker())
         yield
+        lifecycle.cancel()
+        with suppress(asyncio.CancelledError):
+            await lifecycle
         library.cancel()
         with suppress(asyncio.CancelledError):
             await library

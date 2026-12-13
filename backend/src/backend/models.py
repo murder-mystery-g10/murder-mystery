@@ -114,6 +114,10 @@ class Lobby(Base):
     created_at: Mapped[datetime] = _created_at()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pause_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    total_paused_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    unsolved_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class Player(Base):
@@ -131,6 +135,8 @@ class Player(Base):
     # Room id, "station", or None before the game starts.
     location: Mapped[str | None] = mapped_column(String(ID_LENGTH))
     joined_at: Mapped[datetime] = _created_at()
+    offline_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rooms_shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
 # --- exploration ----------------------------------------------------------------------

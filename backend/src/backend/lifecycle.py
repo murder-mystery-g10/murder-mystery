@@ -91,9 +91,7 @@ async def _share_player_rooms(db: AsyncSession, player: Player) -> None:
     player.rooms_shared = True
     game_lobby = await db.get(Lobby, player.lobby_id)
     record = (
-        await db.get(CaseRecord, game_lobby.case_id)
-        if game_lobby and game_lobby.case_id
-        else None
+        await db.get(CaseRecord, game_lobby.case_id) if game_lobby and game_lobby.case_id else None
     )
     if record is not None and game_lobby is not None:
         case = record.game_case()
@@ -110,9 +108,7 @@ async def _share_player_rooms(db: AsyncSession, player: Player) -> None:
         for room in case.rooms:
             if room.room in owned_rooms and room.lock is not None and room.room not in already_open:
                 db.add(
-                    UnlockedRoom(
-                        lobby_id=player.lobby_id, room=room.room, unlocked_by=player.id
-                    )
+                    UnlockedRoom(lobby_id=player.lobby_id, room=room.room, unlocked_by=player.id)
                 )
     clue_ids = list(
         await db.scalars(

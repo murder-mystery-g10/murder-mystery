@@ -91,9 +91,7 @@ def test_disconnect_below_three_online_pauses_for_five_minutes() -> None:
     lobby = Lobby(id=uuid.uuid4(), status=LobbyStatus.PLAYING, solo=False)
 
     transition = asyncio.run(
-        lifecycle.sync_presence(
-            _PresenceDB(players), lobby, {players[0].id, players[1].id}, now
-        )
+        lifecycle.sync_presence(_PresenceDB(players), lobby, {players[0].id, players[1].id}, now)
     )
 
     assert transition == "paused"

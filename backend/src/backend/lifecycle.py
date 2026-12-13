@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend import accusation, exploration
+from backend import accusation
 from backend.models import BoardItem, CaseRecord, FoundClue, Lobby, Player, UnlockedRoom
 from shared_schemas.game_api import BoardItemKind, LobbyStatus
 

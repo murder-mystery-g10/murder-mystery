@@ -2,10 +2,10 @@
 
 import asyncio
 import json
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-import uuid
 
 import pytest
 
@@ -60,8 +60,8 @@ def test_shared_rooms_are_added_to_every_players_access() -> None:
 
 
 def test_disconnect_and_pause_thresholds_match_issue() -> None:
-    assert lifecycle.DISCONNECT_GRACE == timedelta(seconds=60)
-    assert lifecycle.PAUSE_DURATION == timedelta(minutes=5)
+    assert timedelta(seconds=60) == lifecycle.DISCONNECT_GRACE
+    assert timedelta(minutes=5) == lifecycle.PAUSE_DURATION
     assert lifecycle.MIN_ONLINE_PLAYERS == 3
 
 

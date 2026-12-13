@@ -5,7 +5,7 @@ import { useCanStartGame, useIsHost, useLobbyStore } from './lobbyStore'
 
 describe('lobbyStore', () => {
   beforeEach(() => {
-    useLobbyStore.getState().leaveLobby()
+    useLobbyStore.getState().clearSession()
     useLobbyStore.setState({ cases: [], isLoading: false })
   })
 
@@ -154,7 +154,14 @@ describe('lobbyStore', () => {
 
     it('does not fake a successful ack when the socket is not connected', async () => {
       useLobbyStore.setState({
-        lobby: { code: 'REAL01', status: 'waiting', solo: false, players: [], case: null },
+        session: { lobby_code: 'REAL01', player_id: 'p1', player_token: 't1' },
+        lobby: {
+          code: 'REAL01',
+          status: 'waiting',
+          solo: false,
+          players: [{ id: 'p1', name: 'Host', is_host: true, connected: true }],
+          case: null,
+        },
       })
 
       await useLobbyStore.getState().selectCase('vornicu_1926')
@@ -188,7 +195,14 @@ describe('lobbyStore', () => {
       })
       vi.spyOn(socket, 'timeout').mockReturnValue({ emitWithAck } as never)
       useLobbyStore.setState({
-        lobby: { code: 'REAL01', status: 'waiting', solo: false, players: [], case: null },
+        session: { lobby_code: 'REAL01', player_id: 'p1', player_token: 't1' },
+        lobby: {
+          code: 'REAL01',
+          status: 'waiting',
+          solo: false,
+          players: [{ id: 'p1', name: 'Host', is_host: true, connected: true }],
+          case: null,
+        },
       })
 
       await useLobbyStore.getState().selectCase('vornicu_1926')

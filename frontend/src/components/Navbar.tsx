@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { isMockMode } from '../lib/mock'
 import { useLobbyStore } from '../stores/lobbyStore'
 import { useThemeAppearance } from '../lib/themeAppearance'
@@ -7,7 +7,13 @@ import { CaseFileLauncher } from './CaseFileLauncher'
 export function Navbar() {
   const lobby = useLobbyStore((s) => s.lobby)
   const leaveLobby = useLobbyStore((s) => s.leaveLobby)
+  const isLoading = useLobbyStore((s) => s.isLoading)
+  const navigate = useNavigate()
   const appearance = useThemeAppearance()
+
+  async function handleLeave() {
+    if (await leaveLobby()) void navigate('/', { replace: true })
+  }
 
   return (
     <header className="navbar">
@@ -33,11 +39,12 @@ export function Navbar() {
 
           <CaseFileLauncher />
 
-          {lobby && (
+          {lobby?.status === 'waiting' && (
             <button
               type="button"
               className="btn-text-action"
-              onClick={leaveLobby}
+              onClick={handleLeave}
+              disabled={isLoading}
               title="Leave the current investigation lobby"
             >
               Leave lobby

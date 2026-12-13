@@ -23,10 +23,11 @@ export function LobbyPage() {
   const clearError = useLobbyStore((s) => s.clearError)
   const loadCases = useLobbyStore((s) => s.loadCases)
   const selectCase = useLobbyStore((s) => s.selectCase)
+  const kickPlayer = useLobbyStore((s) => s.kickPlayer)
   const startGame = useLobbyStore((s) => s.startGame)
   const joinLobby = useLobbyStore((s) => s.joinLobby)
   const resumeLobby = useLobbyStore((s) => s.resumeLobby)
-  const leaveLobby = useLobbyStore((s) => s.leaveLobby)
+  const clearSession = useLobbyStore((s) => s.clearSession)
   const gameResult = useGameStore((s) => s.gameResult)
   const accusation = useGameStore((s) => s.accusation)
   const you = useGameStore((s) => s.snapshot?.you)
@@ -77,7 +78,7 @@ export function LobbyPage() {
           <button type="button" className="btn-order btn-order-primary" onClick={resumeLobby}>
             Retry connection
           </button>
-          <button type="button" className="btn-order btn-order-secondary" onClick={leaveLobby}>
+          <button type="button" className="btn-order btn-order-secondary" onClick={clearSession}>
             Use a different detective session
           </button>
         </main>
@@ -259,6 +260,8 @@ export function LobbyPage() {
               players={lobby.players}
               currentUserId={session?.player_id}
               requiredCount={lobby.case?.player_count}
+              onKickPlayer={isHost && lobby.status === 'waiting' ? kickPlayer : undefined}
+              isLoading={isLoading}
             />
           </aside>
 
@@ -270,6 +273,10 @@ export function LobbyPage() {
               isHost={isHost}
               isLoading={isLoading}
               onSelectCase={selectCase}
+              difficulty={lobby.difficulty ?? 'normal'}
+              onSelectDifficulty={(difficulty) => {
+                if (lobby.case) void selectCase(lobby.case.case_id, difficulty)
+              }}
             />
           </section>
         </div>
@@ -301,7 +308,7 @@ export function LobbyPage() {
               onClick={startGame}
               title={reason ?? 'Give the order to begin the investigation'}
             >
-              {isLoading ? 'Issuing the order...' : 'Start investigation'}
+              Start investigation
             </button>
           )}
         </footer>

@@ -6,7 +6,11 @@ interface CasePickerProps {
   isHost: boolean
   isLoading?: boolean
   onSelectCase: (caseId: string) => void
+  difficulty?: Difficulty
+  onSelectDifficulty?: (difficulty: Difficulty) => void
 }
+
+const difficulties: Difficulty[] = ['easy', 'normal', 'hard']
 
 function difficultyLabel(diff: Difficulty): { text: string; className: string } {
   switch (diff) {
@@ -25,6 +29,8 @@ export function CasePicker({
   isHost,
   isLoading = false,
   onSelectCase,
+  difficulty,
+  onSelectDifficulty,
 }: CasePickerProps) {
   return (
     <div className="dossier-panel">
@@ -37,9 +43,33 @@ export function CasePicker({
       </div>
 
       <div className="dossier-contents">
+        {difficulty &&
+          (isHost && onSelectDifficulty ? (
+            <div className="form-field">
+              <label htmlFor="lobby-difficulty">Difficulty</label>
+              <select
+                id="lobby-difficulty"
+                className="dossier-input"
+                value={difficulty}
+                disabled={!selectedCaseId || isLoading}
+                onChange={(event) => {
+                  const selected = difficulties.find((value) => value === event.target.value)
+                  if (selected) onSelectDifficulty(selected)
+                }}
+              >
+                {difficulties.map((value) => (
+                  <option key={value} value={value}>
+                    {difficultyLabel(value).text}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <p aria-live="polite">Difficulty: {difficultyLabel(difficulty).text}</p>
+          ))}
         {cases.map((c) => {
           const isSelected = selectedCaseId === c.case_id
-          const diff = difficultyLabel(c.difficulty)
+          const diff = difficultyLabel(isSelected ? (difficulty ?? c.difficulty) : c.difficulty)
 
           return (
             <article
@@ -55,7 +85,7 @@ export function CasePicker({
               role={isHost ? 'button' : 'region'}
               tabIndex={isHost ? 0 : undefined}
               onKeyDown={(e) => {
-                if (isHost && (e.key === 'Enter' || e.key === ' ') && !isLoading) {
+                if (isHost && (e.key === 'Enter' || e.key === ' ') && !isLoading && !isSelected) {
                   e.preventDefault()
                   onSelectCase(c.case_id)
                 }

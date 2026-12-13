@@ -1387,6 +1387,81 @@ main.status-page {
   font-size: 0.8rem;
 }
 
+.room-share-notice {
+  margin: 0.25rem 0 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border-brass);
+  background: var(--docket-surface);
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+}
+
+.room-share-notice strong {
+  color: var(--ink-primary);
+}
+
+.game-pause-screen {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--theme-color-rgba-8-7-6-78);
+}
+
+.game-pause-card {
+  width: min(100%, 560px);
+  padding: 2rem;
+  border: 1px solid var(--border-brass);
+  background: var(--docket-bg);
+  box-shadow: 0 16px 48px var(--theme-color-rgba-0-0-0-60);
+  text-align: center;
+}
+
+.game-pause-card .desk-title {
+  margin: 0.75rem 0;
+}
+
+.game-pause-card .desk-title:focus {
+  outline: none;
+}
+
+.game-pause-message {
+  max-width: 42ch;
+  margin: 0 auto 1.5rem;
+  color: var(--ink-secondary);
+}
+
+.game-pause-countdown {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+  border: 1px solid var(--border-rule);
+  background: var(--docket-surface);
+}
+
+.game-pause-countdown-label {
+  color: var(--ink-secondary);
+  font-family: var(--font-typewriter);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-pause-countdown strong {
+  color: var(--brass-accent);
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 12vw, 4rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.game-pause-waiting {
+  margin: 1rem 0 0;
+  color: var(--ink-secondary);
+}
+
 .room-view-nav {
   display: flex;
   flex-wrap: wrap;

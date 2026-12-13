@@ -454,6 +454,57 @@ describe('LobbyPage', () => {
       expect(screen.getByRole('button', { name: /Formulate Accusation/i })).toBeInTheDocument()
     })
 
+    it('shows the server pause deadline and restores the game when resumed', () => {
+      const snapshot = makeSnapshot()
+      useLobbyStore.setState({
+        session: {
+          lobby_code: snapshot.lobby.code,
+          player_id: snapshot.you,
+          player_token: 'player-token',
+        },
+        lobby: snapshot.lobby,
+      })
+      useGameStore.getState().applySnapshot(snapshot)
+      renderLobby(snapshot.lobby.code)
+
+      act(() => {
+        useGameStore.getState().applyGamePaused({ ends_at: '2026-12-13T12:05:00Z' })
+      })
+      expect(screen.getByRole('dialog', { name: 'The investigation is paused' })).toBeVisible()
+      expect(screen.getByTestId('pause-countdown')).toBeInTheDocument()
+
+      act(() => useGameStore.getState().applyGameResumed({}))
+      expect(screen.queryByRole('dialog', { name: 'The investigation is paused' })).toBeNull()
+      expect(screen.getByRole('button', { name: /Formulate Accusation/i })).toBeEnabled()
+    })
+
+    it('shows the unsolved reveal when the server ends a paused game', () => {
+      const snapshot = makeSnapshot()
+      useLobbyStore.setState({
+        session: {
+          lobby_code: snapshot.lobby.code,
+          player_id: snapshot.you,
+          player_token: 'player-token',
+        },
+        lobby: { ...snapshot.lobby, status: 'finished' },
+      })
+      useGameStore.getState().applySnapshot(snapshot)
+      useGameStore.getState().applyUnsolvedResult({
+        correct: { culprit: 'dr_strat', motive: 'inheritance', method: 'poison' },
+        reveal: 'The server-provided case reveal.',
+        missed_clues: [],
+        elapsed_seconds: 180,
+      })
+
+      renderLobby(snapshot.lobby.code)
+
+      expect(
+        screen.getByRole('heading', { name: 'The investigation ended unsolved' }),
+      ).toBeVisible()
+      expect(screen.getByText('The server-provided case reveal.')).toBeInTheDocument()
+      expect(screen.queryByText('TOTAL SCORE')).not.toBeInTheDocument()
+    })
+
     it('renders end screen directly when gameResult is set', () => {
       useLobbyStore.setState({
         session: { lobby_code: 'FIN01', player_id: 'p1', player_token: 't1' },

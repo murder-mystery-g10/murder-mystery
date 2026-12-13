@@ -11,11 +11,14 @@ import type {
   BoardMove,
   BoardPin,
   BoardRemove,
+  GamePaused,
+  GameResumed,
   BoardState,
   GameResult,
   GameSnapshot,
   InterrogationAnswer,
   InspectAck,
+  UnsolvedResult,
   UnlockRoom,
 } from '../contracts/game-api'
 import { isMockMode, makeMockSnapshot, mockInspection, mockUnlockRoom } from '../lib/mock'
@@ -50,6 +53,12 @@ export interface GameStoreState {
   accusationModalOpen: boolean
   /** Final result when the game ends. */
   gameResult: GameResult | null
+  /** Persisted reveal when the pause deadline ends the game unsolved. */
+  unsolvedResult: UnsolvedResult | null
+  /** Server deadline for the current pause, or null while play is active. */
+  pauseEndsAt: string | null
+  /** True until the first full snapshot after a transport reconnect arrives. */
+  awaitingReconnectSnapshot: boolean
   /** Loading state during accusation submission or voting. */
   isSubmittingAccusation: boolean
   /** Error message from accusation submission or voting. */
@@ -58,6 +67,9 @@ export interface GameStoreState {
   interrogationStatus: Record<string, { thinking: boolean; error?: string }>
   askQuestion: (request: Ask) => Promise<Ack>
   applySnapshot: (snapshot: GameSnapshot) => void
+  applyGamePaused: (event: GamePaused) => void
+  applyGameResumed: (_event: GameResumed) => void
+  applyUnsolvedResult: (result: UnsolvedResult) => void
   applyBoardState: (board: BoardState) => void
   applyInterrogationAnswer: (answer: InterrogationAnswer) => void
   enterRoom: (room: string) => Promise<Ack>
@@ -90,6 +102,9 @@ const initialState = {
   accusation: null,
   accusationModalOpen: false,
   gameResult: null,
+  unsolvedResult: null,
+  pauseEndsAt: null,
+  awaitingReconnectSnapshot: false,
   isSubmittingAccusation: false,
   accusationError: null,
 }
@@ -106,18 +121,43 @@ export const useGameStore = create<GameStoreState>()((set, get) => ({
   ...initialState,
 
   applySnapshot: (snapshot) => {
-    const gameResult = snapshot.result ?? get().gameResult
+    const state = get()
+    const gameResult = snapshot.unsolved ? null : (snapshot.result ?? state.gameResult)
+    const unsolvedResult = snapshot.unsolved ?? state.unsolvedResult
+    // The backend currently replays game:paused after a reconnect. A null value in
+    // snapshots broadcast during play must not clear an already received deadline.
+    const pauseEndsAt = snapshot.unsolved
+      ? null
+      : state.awaitingReconnectSnapshot
+        ? (snapshot.lobby.pause_ends_at ?? null)
+        : (snapshot.lobby.pause_ends_at ?? state.pauseEndsAt)
     set({
       snapshot,
       interrogationStatus: {},
       briefing: snapshot.briefing,
       accusation: snapshot.result ? null : (snapshot.accusation ?? null),
-      accusationModalOpen: snapshot.result ? false : get().accusationModalOpen,
+      accusationModalOpen: snapshot.result || snapshot.unsolved ? false : state.accusationModalOpen,
       gameResult,
+      unsolvedResult,
+      pauseEndsAt,
+      awaitingReconnectSnapshot: false,
     })
     // The snapshot also carries the lobby, so a player who reconnects mid-game sees it as started.
     useLobbyStore.getState().setLobbyState(snapshot.lobby)
   },
+
+  applyGamePaused: ({ ends_at }) => set({ pauseEndsAt: ends_at, accusationModalOpen: false }),
+
+  applyGameResumed: () => set({ pauseEndsAt: null }),
+
+  applyUnsolvedResult: (result) =>
+    set({
+      gameResult: null,
+      unsolvedResult: result,
+      pauseEndsAt: null,
+      accusation: null,
+      accusationModalOpen: false,
+    }),
 
   applyBoardState: (board) => {
     const snapshot = get().snapshot
@@ -327,6 +367,7 @@ socket.on('interrogation:unavailable', ({ suspect }) => {
 socket.on('disconnect', () => {
   const state = useGameStore.getState()
   useGameStore.setState({
+    awaitingReconnectSnapshot: true,
     interrogationStatus: Object.fromEntries(
       Object.entries(state.interrogationStatus).map(([id, status]) => [
         id,
@@ -363,9 +404,22 @@ socket.on('accusation:state', ({ proposal }) => {
 socket.on('game:ended', (result) => {
   useGameStore.setState({
     gameResult: result,
+    pauseEndsAt: null,
     accusationModalOpen: false,
     accusation: null,
   })
+})
+
+socket.on('game:paused', (event) => {
+  useGameStore.getState().applyGamePaused(event)
+})
+
+socket.on('game:resumed', (event) => {
+  useGameStore.getState().applyGameResumed(event)
+})
+
+socket.on('game:unsolved', (result) => {
+  useGameStore.getState().applyUnsolvedResult(result)
 })
 
 useLobbyStore.subscribe((lobbyState, previous) => {

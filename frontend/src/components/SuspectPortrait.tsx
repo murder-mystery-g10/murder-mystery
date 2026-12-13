@@ -7,18 +7,20 @@ import { useThemeAppearance } from '../lib/themeAppearance'
 export function SuspectPortrait({
   theme,
   archetype,
+  portrait,
   emotion,
   name,
 }: {
   theme: string
   archetype: string
+  portrait?: string | null
   emotion: Emotion
   name: string
 }) {
   const appearance = useThemeAppearance()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
-  const portraitPath = appearance?.assets?.portraits?.[archetype]
+  const portraitPath = portrait || appearance?.assets?.portraits?.[archetype]
   const src = themeAsset(theme, portraitPath?.replaceAll('{emotion}', emotion))
   const fallbackSrc = themeAsset(theme, portraitPath?.replaceAll('{emotion}', 'calm'))
   const resolvedSrc = src ?? fallbackSrc

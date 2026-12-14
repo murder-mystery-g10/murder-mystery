@@ -210,4 +210,31 @@ describe('InvestigationBoard', () => {
       expect(screen.getByRole('dialog', { name: 'Edit team note' })).toBeInTheDocument()
     })
   })
+
+  it('shows a colour legend matching the board card categories and tray groups', () => {
+    setup()
+    const legend = screen.getByRole('list', { name: 'Board colour legend' })
+    const entries = within(legend).getAllByRole('listitem')
+    expect(entries.map((item) => [item.getAttribute('data-kind'), item.textContent])).toEqual([
+      ['clue', 'Clues'],
+      ['suspect', 'Suspects'],
+      ['quote', 'Questions'],
+      ['note', 'Team notes'],
+    ])
+
+    const tray = screen.getByRole('complementary', { name: 'Available items to pin' })
+    expect(within(tray).getByRole('region', { name: 'Clues' })).toHaveAttribute('data-kind', 'clue')
+    expect(within(tray).getByRole('region', { name: 'Suspects' })).toHaveAttribute(
+      'data-kind',
+      'suspect',
+    )
+    expect(within(tray).getByRole('region', { name: 'Interview quotes' })).toHaveAttribute(
+      'data-kind',
+      'quote',
+    )
+    expect(within(tray).getByLabelText('Free note').closest('form')).toHaveAttribute(
+      'data-kind',
+      'note',
+    )
+  })
 })

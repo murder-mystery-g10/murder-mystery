@@ -70,6 +70,27 @@ function kindLabel(kind: BoardItemKind): string {
   }
 }
 
+/** One colour per kind of card, the same on the cards, in the tray and in the legend. */
+const LEGEND: { kind: BoardItemKind; label: string }[] = [
+  { kind: 'clue', label: 'Clues' },
+  { kind: 'suspect', label: 'Suspects' },
+  { kind: 'quote', label: 'Questions' },
+  { kind: 'note', label: 'Team notes' },
+]
+
+function BoardLegend() {
+  return (
+    <ul className="investigation-board-legend" aria-label="Board colour legend">
+      {LEGEND.map(({ kind, label }) => (
+        <li key={kind} data-kind={kind}>
+          <span className="investigation-board-legend-swatch" aria-hidden="true" />
+          {label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function BoardCardNode({ data, selected }: NodeProps<BoardNode>) {
   return (
     <article className="investigation-board-card" data-kind={data.kind} data-selected={selected}>
@@ -475,6 +496,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
             />
             <Controls showInteractive={false} />
           </ReactFlow>
+          <BoardLegend />
           {nodes.length === 0 && (
             <p className="investigation-board-empty" role="status">
               The board is empty. Pin an item or add a note to begin.
@@ -489,7 +511,11 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
             <span>Pin to share with the team</span>
           </div>
 
-          <section className="investigation-board-source-group" aria-labelledby="board-clues-title">
+          <section
+            className="investigation-board-source-group"
+            data-kind="clue"
+            aria-labelledby="board-clues-title"
+          >
             <h4 id="board-clues-title">Clues</h4>
             {availableClues.length === 0 ? (
               <p className="investigation-board-source-empty">
@@ -520,6 +546,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
           <section
             className="investigation-board-source-group"
+            data-kind="suspect"
             aria-labelledby="board-suspects-title"
           >
             <h4 id="board-suspects-title">Suspects</h4>
@@ -555,6 +582,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
           <section
             className="investigation-board-source-group"
+            data-kind="quote"
             aria-labelledby="board-quotes-title"
           >
             <h4 id="board-quotes-title">Interview quotes</h4>
@@ -590,6 +618,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
           <form
             className="investigation-board-note-form"
+            data-kind="note"
             onSubmit={(event) => void submitNote(event)}
           >
             <label htmlFor="board-note">Free note</label>

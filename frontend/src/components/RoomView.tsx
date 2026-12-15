@@ -182,10 +182,16 @@ export function RoomView() {
 
       {location === 'station' && stationView === 'board' ? (
         <Suspense fallback={<p role="status">Loading the investigation board…</p>}>
-          <InvestigationBoard onReturnToStation={() => setStationView(null)} />
+          <InvestigationBoard
+            onReturnToStation={() => setStationView(null)}
+            onOpenInterrogation={() => setStationView('interrogation')}
+          />
         </Suspense>
       ) : location === 'station' && stationView === 'interrogation' ? (
-        <InterrogationScreen onReturnToStation={() => setStationView(null)} />
+        <InterrogationScreen
+          onReturnToStation={() => setStationView(null)}
+          onOpenBoard={() => setStationView('board')}
+        />
       ) : (
         <>
           <div className="room-view-grid">

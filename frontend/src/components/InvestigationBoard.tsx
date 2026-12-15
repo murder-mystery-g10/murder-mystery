@@ -51,6 +51,7 @@ interface ResolvedItem {
 
 interface InvestigationBoardProps {
   onReturnToStation: () => void
+  onOpenInterrogation?: () => void
 }
 
 const GRID_COLUMNS = 3
@@ -170,7 +171,10 @@ function itemKey(kind: BoardItemKind, ref: string): string {
   return `${kind}:${ref}`
 }
 
-function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps) {
+function InvestigationBoardCanvas({
+  onReturnToStation,
+  onOpenInterrogation,
+}: InvestigationBoardProps) {
   const snapshot = useGameStore((state) => state.snapshot)
   const pinBoardItem = useGameStore((state) => state.pinBoardItem)
   const addBoardNote = useGameStore((state) => state.addBoardNote)
@@ -412,11 +416,16 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
           </p>
         </div>
         <div className="investigation-board-header-actions">
-          <button
-            type="button"
-            className="btn-order btn-order-secondary"
-            onClick={onReturnToStation}
-          >
+          {onOpenInterrogation && (
+            <button
+              type="button"
+              className="btn-order btn-order-primary"
+              onClick={onOpenInterrogation}
+            >
+              Interrogation Room
+            </button>
+          )}
+          <button type="button" className="btn-order btn-order-primary" onClick={onReturnToStation}>
             Return to Police Station
           </button>
         </div>

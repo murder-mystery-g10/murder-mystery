@@ -176,6 +176,7 @@ function Interview({
             key={`${suspectId}:${emotion}`}
             theme={snapshot.theme}
             archetype={suspect.archetype}
+            portrait={suspect.portrait}
             emotion={emotion}
             name={suspect.name}
           />

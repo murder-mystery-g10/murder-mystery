@@ -159,6 +159,37 @@ describe('portrait asset mapping', () => {
     act(() => oldImage.onload?.())
     expect(drawImage).toHaveBeenCalledTimes(draws)
   })
+  it('uses the per-suspect portrait path when provided, even for unknown archetypes', () => {
+    render(
+      <ThemeScope theme="conac">
+        <SuspectPortrait
+          theme="conac"
+          archetype="custom_archetype"
+          portrait="portraits/elena_vornicu/elena_vornicu_{emotion}.webp"
+          emotion="nervous"
+          name="Elena Vornicu"
+        />
+      </ThemeScope>,
+    )
+    const image = images.at(-1)!
+    expect(image.src).toContain('/themes/conac/portraits/elena_vornicu/elena_vornicu_nervous.webp')
+    act(() => image.onload?.())
+    expect(screen.getByRole('img', { name: 'Elena Vornicu, nervous' })).toBeVisible()
+  })
+  it('falls back to the theme archetype portrait when portrait is null', () => {
+    render(
+      <ThemeScope theme="conac">
+        <SuspectPortrait
+          theme="conac"
+          archetype="doctor"
+          portrait={null}
+          emotion="calm"
+          name="Dr. Ilie Strat"
+        />
+      </ThemeScope>,
+    )
+    expectPortrait(suspects[0], 'calm')
+  })
 })
 describe('backend emotion updates with the real portrait component', () => {
   it.each(suspects)('updates $name through every emotion without refreshing', (suspect) => {
@@ -217,5 +248,34 @@ describe('backend emotion updates with the real portrait component', () => {
       })
     })
     expectPortrait(suspects[0], 'angry')
+  })
+  it('passes suspect.portrait from the case snapshot through InterrogationScreen', () => {
+    const snapshot = makeSnapshot()
+    snapshot.suspects = [
+      {
+        id: 'marta',
+        name: 'Marta Ionescu',
+        role: 'Housekeeper',
+        archetype: 'doctor',
+        portrait: 'portraits/ana_muresan/ana_muresan_{emotion}.webp',
+        initial_statement: 'Good evening.',
+      },
+    ]
+    snapshot.interrogations = [{ suspect: 'marta', questions_left: 6, entries: [] }]
+    useGameStore.getState().applySnapshot(snapshot)
+
+    render(
+      <ThemeScope theme="conac">
+        <InterrogationScreen onReturnToStation={vi.fn()} />
+      </ThemeScope>,
+    )
+    expect(images.at(-1)!.src).toContain(
+      '/themes/conac/portraits/ana_muresan/ana_muresan_calm.webp',
+    )
+
+    deliverAnswer(answerFor('marta', 'broken', 0))
+    expect(images.at(-1)!.src).toContain(
+      '/themes/conac/portraits/ana_muresan/ana_muresan_broken.webp',
+    )
   })
 })

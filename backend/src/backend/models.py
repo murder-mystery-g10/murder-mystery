@@ -166,9 +166,22 @@ class FoundClue(Base):
 
 # --- board ----------------------------------------------------------------------------
 
+ONE_PIN_PER_REF = "uq_board_items_one_pin_per_ref"
+
 
 class BoardItem(Base):
     __tablename__ = "board_items"
+    __table_args__ = (
+        # A clue, suspect or quote is on the board at most once; notes (ref NULL) repeat freely.
+        Index(
+            ONE_PIN_PER_REF,
+            "lobby_id",
+            "kind",
+            "ref",
+            unique=True,
+            postgresql_where=text("ref IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     lobby_id: Mapped[uuid.UUID] = _lobby_fk()

@@ -1,10 +1,21 @@
-"""Deterministic checks for the case-design rules."""
+"""Deterministic checks for the case-design rules, run on every difficulty of a case."""
 
 from collections import Counter
 from collections.abc import Callable
 
+from pydantic import ValidationError
+
 from shared_schemas.ai_api import Severity, ValidationIssue, ValidationReport
-from shared_schemas.case import Case, Clue, ClueType, CodeLock, Difficulty, Pillar
+from shared_schemas.case import (
+    DIFFICULTY_ORDER,
+    Case,
+    Clue,
+    ClueType,
+    CodeLock,
+    Difficulty,
+    Pillar,
+    case_for_difficulty,
+)
 
 
 def _room_of(clue: Clue) -> str:
@@ -146,9 +157,37 @@ CHECKS: tuple[Check, ...] = (
 )
 
 
+def _difficulty_issues(case: Case, difficulty: Difficulty) -> list[ValidationIssue]:
+    try:
+        view = case_for_difficulty(case, difficulty)
+    except ValidationError as error:
+        details = "; ".join(str(item["msg"]) for item in error.errors())
+        return [_error("difficulty_content", f"the case is not valid on this level: {details}")]
+    return [issue for check in CHECKS if (issue := check(view)) is not None]
+
+
 def build_validation_report(case: Case) -> ValidationReport:
-    """Run the automatic subset of ``docs/case-design.md`` checks."""
-    issues = [issue for check in CHECKS if (issue := check(case)) is not None]
+    """Run the automatic subset of ``docs/case-design.md`` checks on every difficulty.
+
+    An issue found on only some levels names them, e.g. "hard: clue_counts ...".
+    """
+    found: dict[tuple[str, Severity, str], list[Difficulty]] = {}
+    for difficulty in DIFFICULTY_ORDER:
+        for issue in _difficulty_issues(case, difficulty):
+            found.setdefault((issue.rule, issue.severity, issue.message), []).append(difficulty)
+
+    issues = [
+        ValidationIssue(
+            rule=rule,
+            severity=severity,
+            message=(
+                message
+                if len(levels) == len(DIFFICULTY_ORDER)
+                else f"{', '.join(levels)}: {message}"
+            ),
+        )
+        for (rule, severity, message), levels in found.items()
+    ]
     return ValidationReport(
         valid=not any(issue.severity == Severity.ERROR for issue in issues),
         issues=issues,

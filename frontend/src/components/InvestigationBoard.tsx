@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 import {
   BaseEdge,
   Background,
@@ -51,6 +60,7 @@ interface ResolvedItem {
 
 interface InvestigationBoardProps {
   onReturnToStation: () => void
+  onOpenInterrogation?: () => void
 }
 
 const GRID_COLUMNS = 3
@@ -70,9 +80,42 @@ function kindLabel(kind: BoardItemKind): string {
   }
 }
 
-function BoardCardNode({ data, selected }: NodeProps<BoardNode>) {
+/** One colour per kind of card, the same on the cards, in the tray and in the legend. */
+const LEGEND: { kind: BoardItemKind; label: string }[] = [
+  { kind: 'clue', label: 'Clues' },
+  { kind: 'suspect', label: 'Suspects' },
+  { kind: 'quote', label: 'Questions' },
+  { kind: 'note', label: 'Team notes' },
+]
+
+function BoardLegend() {
   return (
-    <article className="investigation-board-card" data-kind={data.kind} data-selected={selected}>
+    <ul className="investigation-board-legend" aria-label="Board colour legend">
+      {LEGEND.map(({ kind, label }) => (
+        <li key={kind} data-kind={kind}>
+          <span className="investigation-board-legend-swatch" aria-hidden="true" />
+          {label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** When the board opened. Cards that appear later were just pinned and get the pin animation. */
+const BoardOpenedAt = createContext(0)
+const NEW_PIN_AFTER_MS = 1000
+
+function BoardCardNode({ data, selected }: NodeProps<BoardNode>) {
+  const openedAt = useContext(BoardOpenedAt)
+  const [pinned] = useState(() => Date.now() - openedAt > NEW_PIN_AFTER_MS)
+
+  return (
+    <article
+      className="investigation-board-card"
+      data-kind={data.kind}
+      data-selected={selected}
+      data-new={pinned || undefined}
+    >
       <Handle type="target" position={Position.Left} aria-label={`Connect to ${data.title}`} />
       <header className="investigation-board-card-header">
         <span className="investigation-board-card-kind">{kindLabel(data.kind)}</span>
@@ -170,7 +213,10 @@ function itemKey(kind: BoardItemKind, ref: string): string {
   return `${kind}:${ref}`
 }
 
-function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps) {
+function InvestigationBoardCanvas({
+  onReturnToStation,
+  onOpenInterrogation,
+}: InvestigationBoardProps) {
   const snapshot = useGameStore((state) => state.snapshot)
   const pinBoardItem = useGameStore((state) => state.pinBoardItem)
   const addBoardNote = useGameStore((state) => state.addBoardNote)
@@ -185,6 +231,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
   const [editingNote, setEditingNote] = useState<{ id: string; text: string } | null>(null)
   const [openCard, setOpenCard] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<string | null>(null)
+  const [openedAt] = useState(() => Date.now())
   const [boardError, setBoardError] = useState<string | null>(null)
   const { screenToFlowPosition } = useReactFlow()
 
@@ -412,11 +459,16 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
           </p>
         </div>
         <div className="investigation-board-header-actions">
-          <button
-            type="button"
-            className="btn-order btn-order-secondary"
-            onClick={onReturnToStation}
-          >
+          {onOpenInterrogation && (
+            <button
+              type="button"
+              className="btn-order btn-order-primary"
+              onClick={onOpenInterrogation}
+            >
+              Interrogation Room
+            </button>
+          )}
+          <button type="button" className="btn-order btn-order-primary" onClick={onReturnToStation}>
             Return to Police Station
           </button>
         </div>
@@ -444,37 +496,40 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
       <div className="investigation-board-layout">
         <div className="investigation-board-canvas" ref={canvasRef}>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={(connection) => void onConnect(connection)}
-            onNodeDragStop={(event, node) => void onNodeDragStop(event, node)}
-            nodesDraggable={pendingAction === null}
-            nodesConnectable={pendingAction === null}
-            elementsSelectable={pendingAction === null}
-            deleteKeyCode={pendingAction === null ? ['Backspace', 'Delete'] : null}
-            connectionLineType={ConnectionLineType.Straight}
-            connectionLineStyle={{ stroke: 'var(--seal-burgundy)', strokeWidth: 2.5 }}
-            fitView
-            fitViewOptions={{ padding: 0.18 }}
-            minZoom={0.25}
-            maxZoom={1.5}
-            snapToGrid
-            snapGrid={[20, 20]}
-            aria-label="Shared investigation board canvas"
-          >
-            <Background
-              variant={BackgroundVariant.Dots}
-              color="var(--board-grid-color)"
-              gap={22}
-              size={1}
-            />
-            <Controls showInteractive={false} />
-          </ReactFlow>
+          <BoardOpenedAt value={openedAt}>
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={(connection) => void onConnect(connection)}
+              onNodeDragStop={(event, node) => void onNodeDragStop(event, node)}
+              nodesDraggable={pendingAction === null}
+              nodesConnectable={pendingAction === null}
+              elementsSelectable={pendingAction === null}
+              deleteKeyCode={pendingAction === null ? ['Backspace', 'Delete'] : null}
+              connectionLineType={ConnectionLineType.Straight}
+              connectionLineStyle={{ stroke: 'var(--seal-burgundy)', strokeWidth: 2.5 }}
+              fitView
+              fitViewOptions={{ padding: 0.18 }}
+              minZoom={0.25}
+              maxZoom={1.5}
+              snapToGrid
+              snapGrid={[20, 20]}
+              aria-label="Shared investigation board canvas"
+            >
+              <Background
+                variant={BackgroundVariant.Dots}
+                color="var(--board-grid-color)"
+                gap={22}
+                size={1}
+              />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </BoardOpenedAt>
+          <BoardLegend />
           {nodes.length === 0 && (
             <p className="investigation-board-empty" role="status">
               The board is empty. Pin an item or add a note to begin.
@@ -489,7 +544,11 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
             <span>Pin to share with the team</span>
           </div>
 
-          <section className="investigation-board-source-group" aria-labelledby="board-clues-title">
+          <section
+            className="investigation-board-source-group"
+            data-kind="clue"
+            aria-labelledby="board-clues-title"
+          >
             <h4 id="board-clues-title">Clues</h4>
             {availableClues.length === 0 ? (
               <p className="investigation-board-source-empty">
@@ -520,6 +579,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
           <section
             className="investigation-board-source-group"
+            data-kind="suspect"
             aria-labelledby="board-suspects-title"
           >
             <h4 id="board-suspects-title">Suspects</h4>
@@ -555,6 +615,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
           <section
             className="investigation-board-source-group"
+            data-kind="quote"
             aria-labelledby="board-quotes-title"
           >
             <h4 id="board-quotes-title">Interview quotes</h4>
@@ -590,6 +651,7 @@ function InvestigationBoardCanvas({ onReturnToStation }: InvestigationBoardProps
 
           <form
             className="investigation-board-note-form"
+            data-kind="note"
             onSubmit={(event) => void submitNote(event)}
           >
             <label htmlFor="board-note">Free note</label>

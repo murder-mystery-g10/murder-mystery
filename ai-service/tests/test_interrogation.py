@@ -11,6 +11,7 @@ from ai_service.main import create_app
 from ai_service.providers import FakeProvider, ProviderError, get_provider
 from shared_schemas import Case
 from shared_schemas.ai_api import InterrogateRequest, InterrogationState
+from shared_schemas.case import Difficulty, case_for_difficulty
 
 CASE = Case.model_validate_json(
     (Path(__file__).resolve().parents[2] / "cases" / "vornicu_1926.json").read_text(
@@ -27,9 +28,10 @@ def request_for(
     break_stage: int = 0,
     just_broke: bool = False,
     revealed: list[str] | None = None,
+    case: Case = CASE,
 ) -> InterrogateRequest:
     return InterrogateRequest(
-        case=CASE,
+        case=case,
         suspect_id=suspect_id,
         question=question,
         evidence=evidence,
@@ -77,6 +79,22 @@ def test_testimony_appears_after_its_unlock_stage() -> None:
 
     assert "victor_stairs" in prompt
     assert "cross the hall toward the library" in prompt
+
+
+def test_hard_gates_a_testimony_behind_the_first_break_stage() -> None:
+    hard = case_for_difficulty(CASE, Difficulty.HARD)
+
+    assert "ana_doctor_hall" in system_prompt(request_for("ana", break_stage=0))
+    assert "ana_doctor_hall" not in system_prompt(request_for("ana", break_stage=0, case=hard))
+    assert "ana_doctor_hall" in system_prompt(request_for("ana", break_stage=1, case=hard))
+
+
+def test_hard_only_deflections_reach_only_hard_prompts() -> None:
+    hard_claim = "she reads letters that are not hers"
+
+    assert hard_claim not in system_prompt(request_for("elena"))
+    hard = case_for_difficulty(CASE, Difficulty.HARD)
+    assert hard_claim in system_prompt(request_for("elena", case=hard))
 
 
 def test_just_broke_turns_the_current_admission_into_an_instruction() -> None:

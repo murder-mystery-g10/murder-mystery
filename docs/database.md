@@ -25,7 +25,7 @@ are sent to the frontend as strings.
 | `players` | player in a lobby | Name unique per lobby. Only the SHA-256 of the player token is stored. `slot` (J1–J4) is set at start and decides the player's rooms. `location` is a room id, `station`, or empty. |
 | `unlocked_rooms` | locked room someone opened | Rooms open at the start come from the case, not from this table. |
 | `found_clues` | clue in one player's notebook | Personal: two players sharing a room each find the clue themselves. |
-| `board_items` | item on the shared board | `ref` is a clue, suspect or interrogation entry id; `text` is only for notes. |
+| `board_items` | item on the shared board | `ref` is a clue, suspect or interrogation entry id; `text` is only for notes. A clue, suspect or quote is pinned at most once per lobby (enforced by a unique index); notes can repeat. |
 | `board_links` | string between two items | Deleting an item deletes its strings. |
 | `suspect_states` | suspect touched in a lobby | `break_stage` reached; `evidence_shown` adds up across questions (break triggers combine). Stages are reached in order; several can follow in one answer. Written only with an answer. |
 | `interrogation_entries` | answered question | Questions left for a suspect = the case's `questions_per_suspect` minus its rows. A failed AI call writes no row, so it does not use up a question. `evidence` is a clue or quote pinned on the board; a quote counts as the testimonies in `revealed_testimonies`, which are never sent to players. One question at a time per suspect. |

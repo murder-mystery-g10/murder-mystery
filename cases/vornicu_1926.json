@@ -265,6 +265,7 @@
       "age": 52,
       "role": "the family doctor, founder of the St. Luke tuberculosis sanatorium",
       "archetype": "doctor",
+      "portrait": "portraits/dr_ilie_strat/dr_strat_{emotion}.webp",
       "personality": "Calm, condescending, and extremely self-assured. He hides behind medical terminology, treats the detectives as people who cannot understand medicine, and sees himself as a benefactor who saves lives, not as a thief.",
       "speech_style": "Polite and cold, with long sentences and many medical terms; he smiles smugly when contradicted and becomes self-righteous when his sanatorium is mentioned.",
       "initial_statement": "After dinner I waited in the dining room to leave. Then the storm came and Ana gave me the guest room; I read there until she called me. His heart was weak; it was to be expected.",
@@ -300,6 +301,7 @@
       "age": 51,
       "role": "the manor’s housekeeper, in the household for 30 years",
       "archetype": "housekeeper",
+      "portrait": "portraits/ana_muresan/ana_muresan_{emotion}.webp",
       "personality": "Direct, loyal to the family, and suspicious of “city gentlemen.” She cared for the master and wants the truth uncovered, but does not readily admit her mistakes.",
       "speech_style": "Plain country speech and short sentences; she snaps when she feels accused.",
       "initial_statement": "I brought the tea at 22:00 and found him dead at 23:30, when I came for the tray. I kept the cup for you.",
@@ -307,7 +309,9 @@
       "lies_about": [
         "reading the letters (“I do not meddle in the master’s affairs”)"
       ],
-      "deflects_to": [],
+      "deflects_to": [
+        { "suspect": "victor", "claim": "Mr. Victor was always after the master for money, and that night he left the library in a rage.", "from_difficulty": "hard" }
+      ],
       "testimonies": [
         {
           "id": "ana_quarrel",
@@ -325,7 +329,8 @@
           "id": "ana_doctor_hall",
           "fact": "Just after Mr. Victor left, at about 21:35, she saw Dr. Strat go into the library; he came out at about 21:50 and went into the dining room.",
           "trigger": "whom she saw in the hall or near the library between 21:30 and 22:00, or what the doctor did that evening",
-          "event": "ev_strat_enters"
+          "event": "ev_strat_enters",
+          "gated_from": "hard"
         },
         {
           "id": "ana_black_stopper",
@@ -343,7 +348,8 @@
           "id": "ana_alone",
           "fact": "At 23:35, the doctor sent her upstairs to fetch the blanket from his bed and remained alone with the master for about five minutes.",
           "trigger": "what happened after she found the body, or what the doctor did beside the master",
-          "event": "ev_alone"
+          "event": "ev_alone",
+          "gated_from": "hard"
         }
       ],
       "break_stages": [
@@ -359,6 +365,7 @@
       "age": 27,
       "role": "the victim’s nephew and heir",
       "archetype": "heir",
+      "portrait": "portraits/victor_vornicu/victor_vornicu_{emotion}.webp",
       "personality": "Charming, irritable, and used to talking his way out of trouble. He jokes when cornered and quickly becomes angry when money is mentioned.",
       "speech_style": "Familiar and ironic, with jokes and quick retorts; he abruptly shifts from charm to irritation.",
       "initial_statement": "I spoke with my uncle about business, then left for the village at about 21:30, before the storm. I returned after midnight.",
@@ -367,7 +374,9 @@
         "the argument with his uncle (“it was only a business discussion”)",
         "the money (“my uncle gave it to me”)"
       ],
-      "deflects_to": [],
+      "deflects_to": [
+        { "suspect": "elena", "claim": "My aunt is twenty years younger than my uncle and gets the manor. Ask her where she really was that night.", "from_difficulty": "hard" }
+      ],
       "testimonies": [
         {
           "id": "victor_stairs",
@@ -390,6 +399,7 @@
       "age": 38,
       "role": "the victim’s wife, his second marriage",
       "archetype": "lady",
+      "portrait": "portraits/elena_vornicu/elena_vornicu_{emotion}.webp",
       "personality": "Cold, elegant, and proud. She refuses to be intimidated and reveals as little as possible about her life.",
       "speech_style": "Short, polite, distant answers; she avoids details and changes the subject.",
       "initial_statement": "I had a migraine, retired to my bedroom at 21:00, and did not leave it until Ana woke me.",
@@ -398,7 +408,9 @@
         "where she was on the night of the murder (she claims she did not leave her bedroom)",
         "the letters from “R.”"
       ],
-      "deflects_to": [],
+      "deflects_to": [
+        { "suspect": "ana", "claim": "Ana made his tea and handled his medicine every night. And she reads letters that are not hers.", "from_difficulty": "hard" }
+      ],
       "testimonies": [
         {
           "id": "elena_foxglove",
@@ -458,7 +470,7 @@
       "title": "Inn bill",
       "player_text": "In Victor’s coat, thrown over the hall bench: a bill from the Crossroads Inn, November 14, 22:10–00:40. “Lost at cards: 15,000 lei.” Signed by the innkeeper.",
       "proves": "Victor was at the inn at 23:35, when the bottle was restored; he had a large amount of cash that evening.",
-      "refutes": ["H1"]
+      "refutes": ["H1", "O4"]
     },
     {
       "id": "H3",
@@ -476,7 +488,8 @@
       "icon": "document",
       "title": "Guest register",
       "player_text": "The register on the hall console, in Ana’s hand: “Dr. I. Strat – Guest Room, Nov. 14, stayed because of the storm.”",
-      "proves": "The doctor slept in the guest room, so that is the key to find; he had not planned to stay."
+      "proves": "The doctor slept in the guest room, so that is the key to find; he had not planned to stay.",
+      "refutes": ["O4"]
     },
     {
       "id": "H5",
@@ -508,7 +521,8 @@
       "icon": "document",
       "title": "The blotter",
       "player_text": "Written directly on the green blotter, in a trembling hand: “the light is yellow… nausea… my heart is racing.”",
-      "proves": "These are symptoms of digitalis poisoning (yellow-tinted vision)."
+      "proves": "These are symptoms of digitalis poisoning (yellow-tinted vision).",
+      "refutes": ["D5"]
     },
     {
       "id": "B3",
@@ -652,7 +666,7 @@
       "title": "The doctor’s medical handbook",
       "player_text": "On the table, the doctor’s medical handbook, open at “Digitalis”: yellow-tinted vision, nausea, arrhythmia. “Rapid death only with purified digitoxin; foxglove leaves cause slow poisoning with vomiting.”",
       "proves": "The poison came from a pharmacy, not the greenhouse (the coroner reported no vomiting).",
-      "refutes": ["S1"]
+      "refutes": ["S1", "S4"]
     },
     {
       "id": "S1",
@@ -681,6 +695,36 @@
       "player_text": "A chair with a blanket. Beside it, an oil lamp still burning low, its oil almost spent, and a half-finished glass of wine.",
       "proves": "Elena spent hours in the greenhouse.",
       "refutes": ["S1"]
+    },
+    {
+      "id": "D5",
+      "object": "master_bedroom.washstand",
+      "type": "F",
+      "icon": "bottle",
+      "title": "Laudanum bottle",
+      "player_text": "On the washstand, a small brown bottle with a handwritten label: “Laudanum – for the master’s sleepless nights – A.M.” It is half empty.",
+      "proves": "Ana kept a sedative for the master, and she brought him his tea at 22:00.",
+      "from_difficulty": "hard"
+    },
+    {
+      "id": "O4",
+      "object": "guest_room.window",
+      "type": "F",
+      "icon": "item",
+      "title": "Victor’s cigarette case",
+      "player_text": "On the windowsill, a silver cigarette case engraved “V.V.” Inside, a folded playing card: the jack of spades.",
+      "proves": "Victor had been in the room where the doctor slept and where the black-stoppered bottle was hidden.",
+      "from_difficulty": "hard"
+    },
+    {
+      "id": "S4",
+      "object": "greenhouse.workbench",
+      "type": "F",
+      "icon": "item",
+      "title": "Stained gardening gloves",
+      "player_text": "On the workbench, Elena’s gardening gloves, stained green, with crushed foxglove leaves stuck to the fingers. The pruning shears lie beside them.",
+      "proves": "Elena handled the foxglove shortly before the murder.",
+      "from_difficulty": "hard"
     }
   ],
 

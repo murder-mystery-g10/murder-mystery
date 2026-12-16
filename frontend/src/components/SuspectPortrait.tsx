@@ -7,18 +7,23 @@ import { useThemeAppearance } from '../lib/themeAppearance'
 export function SuspectPortrait({
   theme,
   archetype,
+  portrait,
   emotion,
   name,
+  leaving = false,
 }: {
   theme: string
   archetype: string
+  portrait?: string | null
   emotion: Emotion
   name: string
+  /** The previous emotion while the next one fades in: decorative, hidden from screen readers. */
+  leaving?: boolean
 }) {
   const appearance = useThemeAppearance()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
-  const portraitPath = appearance?.assets?.portraits?.[archetype]
+  const portraitPath = portrait || appearance?.assets?.portraits?.[archetype]
   const src = themeAsset(theme, portraitPath?.replaceAll('{emotion}', emotion))
   const fallbackSrc = themeAsset(theme, portraitPath?.replaceAll('{emotion}', 'calm'))
   const resolvedSrc = src ?? fallbackSrc
@@ -61,11 +66,14 @@ export function SuspectPortrait({
       <canvas
         ref={canvas}
         className="interrogation-portrait"
-        role="img"
-        aria-label={`${name}, ${emotion}`}
+        role={leaving ? undefined : 'img'}
+        aria-label={leaving ? undefined : `${name}, ${emotion}`}
+        aria-hidden={leaving || undefined}
+        data-emotion={emotion}
+        data-leaving={leaving || undefined}
         hidden={!resolvedSrc || failed}
       />
-      {(!resolvedSrc || failed) && (
+      {!leaving && (!resolvedSrc || failed) && (
         <p className="interrogation-portrait-fallback">Portrait unavailable for {name}.</p>
       )}
     </>

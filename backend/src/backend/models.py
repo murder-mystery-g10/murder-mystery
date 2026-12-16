@@ -34,7 +34,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.db import Base
 from shared_schemas.ai_api import MAX_QUESTION_LENGTH, Emotion
-from shared_schemas.case import Difficulty
+from shared_schemas.case import Case, Difficulty, case_for_difficulty
 from shared_schemas.game_api import BoardItemKind, LobbyStatus
 
 # Length of a case or map id; matches `shared_schemas.base.Id`.
@@ -94,6 +94,10 @@ class CaseRecord(Base):
     source: Mapped[CaseSource] = mapped_column(_enum(CaseSource))
     data: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()
+
+    def game_case(self) -> Case:
+        """The case as played: on its default difficulty until the lobby picks one."""
+        return case_for_difficulty(Case.model_validate(self.data), self.difficulty)
 
 
 # --- lobby and players ----------------------------------------------------------------
@@ -162,9 +166,22 @@ class FoundClue(Base):
 
 # --- board ----------------------------------------------------------------------------
 
+ONE_PIN_PER_REF = "uq_board_items_one_pin_per_ref"
+
 
 class BoardItem(Base):
     __tablename__ = "board_items"
+    __table_args__ = (
+        # A clue, suspect or quote is on the board at most once; notes (ref NULL) repeat freely.
+        Index(
+            ONE_PIN_PER_REF,
+            "lobby_id",
+            "kind",
+            "ref",
+            unique=True,
+            postgresql_where=text("ref IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     lobby_id: Mapped[uuid.UUID] = _lobby_fk()

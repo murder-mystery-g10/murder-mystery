@@ -270,6 +270,11 @@
           },
           "title": "Refutes",
           "type": "array"
+        },
+        "from_difficulty": {
+          "$ref": "#/$defs/Difficulty",
+          "default": "easy",
+          "description": "Lowest difficulty this applies to; easy: always"
         }
       },
       "required": [
@@ -353,6 +358,11 @@
         "claim": {
           "title": "Claim",
           "type": "string"
+        },
+        "from_difficulty": {
+          "$ref": "#/$defs/Difficulty",
+          "default": "easy",
+          "description": "Lowest difficulty this applies to; easy: always"
         }
       },
       "required": [
@@ -533,12 +543,26 @@
           "type": "string"
         },
         "archetype": {
-          "description": "Character type; picks the portrait set",
+          "description": "Character type; the theme's portrait set if no portrait",
           "maxLength": 64,
           "minLength": 1,
           "pattern": "^[A-Za-z0-9_.-]+$",
           "title": "Archetype",
           "type": "string"
+        },
+        "portrait": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_./-]*\\{emotion\\}[A-Za-z0-9_./-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Portrait path in the theme folder with an {emotion} placeholder, e.g. 'portraits/ana_muresan/ana_muresan_{emotion}.webp'",
+          "title": "Portrait"
         },
         "personality": {
           "title": "Personality",
@@ -646,6 +670,18 @@
           "default": null,
           "description": "Timeline event the testimony is about",
           "title": "Event"
+        },
+        "gated_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Difficulty"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "From this difficulty up, the suspect shares it only after their first break stage; null: as set by the break stages' unlocks"
         }
       },
       "required": [
@@ -771,7 +807,8 @@
       "type": "string"
     },
     "difficulty": {
-      "$ref": "#/$defs/Difficulty"
+      "$ref": "#/$defs/Difficulty",
+      "description": "In a case file: the default level; after case_for_difficulty: the level played"
     },
     "player_count": {
       "maximum": 5,
@@ -780,6 +817,7 @@
       "type": "integer"
     },
     "questions_per_suspect": {
+      "description": "Set from DIFFICULTY_SETTINGS by case_for_difficulty",
       "minimum": 1,
       "title": "Questions Per Suspect",
       "type": "integer"

@@ -114,18 +114,24 @@ async def load_presence(
 
 
 async def _waiting_lobby(db: AsyncSession, player: Player) -> Lobby:
-    lobby = await db.get(Lobby, player.lobby_id)
+    """The player's lobby, locked until the commit, so leave, kick, join and start run one at a
+    time. The player is reloaded after the lock: a leave that just ended may have made them host,
+    or a kick may have removed them."""
+    lobby = await db.get(Lobby, player.lobby_id, with_for_update=True)
     if lobby is None:
         raise LobbyError("You are not in a game.")
+    if await db.get(Player, player.id, populate_existing=True) is None:
+        raise LobbyError("You are no longer in this lobby.")
     if lobby.status != LobbyStatus.WAITING:
         raise LobbyError("The game has already started.")
     return lobby
 
 
 async def _waiting_lobby_as_host(db: AsyncSession, player: Player) -> Lobby:
+    lobby = await _waiting_lobby(db, player)
     if not player.is_host:
         raise LobbyError("Only the host can do that.")
-    return await _waiting_lobby(db, player)
+    return lobby
 
 
 def pass_host(players: list[Player], leaving: Player) -> Player | None:
@@ -144,10 +150,16 @@ def pass_host(players: list[Player], leaving: Player) -> Player | None:
 
 
 async def leave_lobby(db: AsyncSession, player: Player, data: LeaveLobby) -> None:
-    """lobby:leave: a player leaves a waiting lobby; if they were the host, the role passes on."""
-    await _waiting_lobby(db, player)
-    pass_host(await lobby_players(db, player.lobby_id), player)
+    """lobby:leave: a player leaves a waiting lobby; if they were the host, the role passes on.
+
+    When the last player leaves, the lobby is deleted, so its code stops working.
+    """
+    lobby = await _waiting_lobby(db, player)
+    players = await lobby_players(db, lobby.id)
+    pass_host(players, player)
     await db.delete(player)
+    if all(each.id == player.id for each in players):
+        await db.delete(lobby)
 
 
 def kick_target(host: Player, players: list[Player], data: KickPlayer) -> Player:

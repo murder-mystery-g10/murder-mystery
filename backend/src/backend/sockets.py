@@ -253,12 +253,15 @@ def create_socket_server(
 
     @sio.on("lobby:leave")
     async def lobby_leave(sid: str, data: object = None) -> dict:
-        """Remove the player, then send lobby:state to the players still in the lobby."""
+        """Remove the player and disconnect their other tabs, then send lobby:state to the players
+        still in the lobby."""
         try:
             player, _ = await _apply(sid, data, LeaveLobby, lobby.leave_lobby)
         except Refused as refused:
             return _error(str(refused))
-        await _forget(player.id, player.lobby_id)
+        for other_sid in await _forget(player.id, player.lobby_id):
+            if other_sid != sid:  # this one still gets the ack; the client then closes it
+                await sio.disconnect(other_sid)
         await _announce(player.lobby_id)
         return _ok()
 

@@ -208,13 +208,16 @@ class FakeDb:
             player.is_host = False
         self.players[0].is_host = True
 
-    async def get(self, model: type, key: uuid.UUID) -> object:
+    async def get(self, model: type, key: uuid.UUID, **options: object) -> object:
         if model is Lobby:
-            return self.lobby if key == self.lobby.id else None
+            return self.lobby if self.lobby is not None and key == self.lobby.id else None
         return next((player for player in self.players if player.id == key), None)
 
-    async def delete(self, player: Player) -> None:
-        self.players.remove(player)
+    async def delete(self, row: Player | Lobby) -> None:
+        if isinstance(row, Lobby):
+            self.lobby = None
+        else:
+            self.players.remove(row)
 
     def host(self) -> Player:
         [host] = [player for player in self.players if player.is_host]
@@ -282,6 +285,34 @@ async def test_when_the_host_leaves_the_next_player_becomes_host() -> None:
 
 
 @pytest.mark.anyio
+async def test_when_the_last_player_leaves_the_lobby_is_deleted() -> None:
+    db = FakeDb(LobbyStatus.WAITING, 1)
+    await lobby.leave_lobby(db, db.players[0], LeaveLobby())
+    assert db.players == []
+    assert db.lobby is None
+
+
+@pytest.mark.anyio
+async def test_the_lobby_stays_while_someone_is_left() -> None:
+    db = FakeDb(LobbyStatus.WAITING, 2)
+    await lobby.leave_lobby(db, db.players[0], LeaveLobby())
+    assert db.lobby is not None
+
+
+@pytest.mark.anyio
+async def test_a_player_removed_meanwhile_cannot_act() -> None:
+    """A kick that ended first removed the player: their leave or kick is refused, not crashed."""
+    db = FakeDb(LobbyStatus.WAITING, 3)
+    host, gone, other = db.players
+    await db.delete(gone)
+    with pytest.raises(lobby.LobbyError, match="no longer in this lobby"):
+        await lobby.leave_lobby(db, gone, LeaveLobby())
+    await db.delete(host)
+    with pytest.raises(lobby.LobbyError, match="no longer in this lobby"):
+        await lobby.kick_player(db, host, KickPlayer(player=str(other.id)))
+
+
+@pytest.mark.anyio
 async def test_nobody_can_leave_once_the_game_has_started() -> None:
     db = FakeDb(LobbyStatus.PLAYING, 4)
     with pytest.raises(lobby.LobbyError, match="already started"):
@@ -326,3 +357,150 @@ async def test_nobody_can_be_kicked_once_the_game_has_started() -> None:
     with pytest.raises(lobby.LobbyError, match="already started"):
         await lobby.kick_player(db, db.host(), KickPlayer(player=str(target.id)))
     assert len(db.players) == 4
+
+
+# --- socket handlers for leave and kick ---------------------------------------------------
+
+
+class FakeSocketDb(FakeDb):
+    """FakeDb as the socket server's session: a context manager that commits."""
+
+    connecting: Player | None = None
+
+    async def __aenter__(self) -> "FakeSocketDb":
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
+
+    async def commit(self) -> None:
+        return None
+
+    async def rollback(self) -> None:
+        return None
+
+    async def scalar(self, statement: object) -> Player | None:
+        """The handshake looks the player up by token: the test sets who connects next."""
+        return self.connecting
+
+
+class SocketHarness:
+    """A socket server whose connections, rooms and database are faked."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, db: FakeSocketDb) -> None:
+        self.db = db
+        self.sessions: dict[str, dict] = {}
+        self.emitted: list[tuple[str, str | None]] = []
+        self.disconnected: list[str] = []
+        self.sio = create_socket_server(cors_origins=[], get_engine=lambda: None)
+        monkeypatch.setattr("backend.sockets.AsyncSession", lambda *args, **kwargs: db)
+
+        async def load_lobby_state(db: FakeDb, game_lobby: Lobby, connected: object) -> object:
+            return LobbyState(
+                code=game_lobby.code, status=game_lobby.status, solo=False, players=[]
+            )
+
+        monkeypatch.setattr(lobby, "load_lobby_state", load_lobby_state)
+
+        async def get_session(sid: str, namespace: str | None = None) -> dict:
+            return self.sessions.setdefault(sid, {})
+
+        async def save_session(sid: str, session: dict, namespace: str | None = None) -> None:
+            self.sessions[sid] = dict(session)
+
+        async def emit(event: str, data: object = None, room: str | None = None, **kwargs: object):
+            self.emitted.append((event, room or kwargs.get("to")))
+
+        async def disconnect(sid: str, namespace: str | None = None) -> None:
+            self.disconnected.append(sid)
+
+        async def room(sid: str, room: str, namespace: str | None = None) -> None:
+            return None
+
+        for name, fake in [
+            ("get_session", get_session),
+            ("save_session", save_session),
+            ("emit", emit),
+            ("disconnect", disconnect),
+            ("enter_room", room),
+            ("leave_room", room),
+        ]:
+            monkeypatch.setattr(self.sio, name, fake)
+
+    async def connect(self, sid: str, player: Player) -> None:
+        self.db.connecting = player
+        auth = {"lobby_code": self.db.lobby.code, "player_token": "token"}
+        assert await self.sio.handlers["/"]["connect"](sid, {}, auth)
+
+    async def call(self, event: str, sid: str, data: object) -> dict:
+        return await self.sio.handlers["/"][event](sid, data)
+
+
+@pytest.fixture
+def lobby_sockets(monkeypatch: pytest.MonkeyPatch) -> SocketHarness:
+    db = FakeSocketDb(LobbyStatus.WAITING, 3)
+    lobby_sockets = SocketHarness(monkeypatch, db)
+    return lobby_sockets
+
+
+@pytest.mark.anyio
+async def test_kick_tells_the_player_and_disconnects_all_their_tabs(
+    lobby_sockets: SocketHarness,
+) -> None:
+    host, target, _ = lobby_sockets.db.players
+    await lobby_sockets.connect("host-tab", host)
+    await lobby_sockets.connect("target-tab-1", target)
+    await lobby_sockets.connect("target-tab-2", target)
+
+    ack = await lobby_sockets.call("lobby:kick", "host-tab", {"player": str(target.id)})
+
+    assert ack["ok"] is True
+    assert ("lobby:kicked", f"player:{target.id}") in lobby_sockets.emitted
+    assert sorted(lobby_sockets.disconnected) == ["target-tab-1", "target-tab-2"]
+    assert lobby_sockets.sessions["target-tab-1"] == {}
+    assert target not in lobby_sockets.db.players
+    assert lobby_sockets.emitted[-1] == ("lobby:state", str(lobby_sockets.db.lobby.id))
+
+
+@pytest.mark.anyio
+async def test_a_refused_kick_tells_and_disconnects_nobody(lobby_sockets: SocketHarness) -> None:
+    host, player, target = lobby_sockets.db.players
+    await lobby_sockets.connect("player-tab", player)
+    await lobby_sockets.connect("target-tab", target)
+
+    ack = await lobby_sockets.call("lobby:kick", "player-tab", {"player": str(target.id)})
+
+    assert ack["ok"] is False
+    assert all(event != "lobby:kicked" for event, _ in lobby_sockets.emitted)
+    assert lobby_sockets.disconnected == []
+
+
+@pytest.mark.anyio
+async def test_leave_disconnects_the_players_other_tabs(lobby_sockets: SocketHarness) -> None:
+    host, leaving, _ = lobby_sockets.db.players
+    await lobby_sockets.connect("host-tab", host)
+    await lobby_sockets.connect("leaving-tab-1", leaving)
+    await lobby_sockets.connect("leaving-tab-2", leaving)
+
+    ack = await lobby_sockets.call("lobby:leave", "leaving-tab-1", {})
+
+    assert ack["ok"] is True
+    assert lobby_sockets.disconnected == ["leaving-tab-2"]  # the first tab gets the ack
+    assert lobby_sockets.sessions["leaving-tab-1"] == {}
+    assert lobby_sockets.sessions["leaving-tab-2"] == {}
+    assert leaving not in lobby_sockets.db.players
+    ack = await lobby_sockets.call("lobby:leave", "leaving-tab-1", {})
+    assert ack["ok"] is False  # the old tab no longer acts for the player
+
+
+@pytest.mark.anyio
+async def test_the_last_player_leaving_closes_the_lobby(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = FakeSocketDb(LobbyStatus.WAITING, 1)
+    lobby_sockets = SocketHarness(monkeypatch, db)
+    [last] = db.players
+    await lobby_sockets.connect("last-tab", last)
+
+    ack = await lobby_sockets.call("lobby:leave", "last-tab", {})
+
+    assert ack["ok"] is True
+    assert db.lobby is None

@@ -94,7 +94,11 @@ async def create_lobby(db: AsyncSession, data: CreateLobbyRequest) -> LobbySessi
 async def join_lobby(db: AsyncSession, code: str, data: JoinLobbyRequest) -> LobbySession:
     """POST /api/lobbies/{code}/join: join a lobby that is still waiting for players."""
     name = _clean_name(data.player_name)
-    lobby = await db.scalar(select(Lobby).where(Lobby.code == normalize_code(code)))
+    # Locked like in lobby events (lobby._waiting_lobby): a join waits for a leave, kick or start
+    # running at the same time, and finds no lobby if the last player just left.
+    lobby = await db.scalar(
+        select(Lobby).where(Lobby.code == normalize_code(code)).with_for_update()
+    )
     if lobby is None:
         raise LobbyNotFound
     if lobby.status != LobbyStatus.WAITING:

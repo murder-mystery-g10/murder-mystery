@@ -6,7 +6,7 @@ once they have a row in `unlocked_rooms`.
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -33,6 +33,7 @@ class ExplorationError(Exception):
 class Game:
     lobby: Lobby
     case: Case
+    shared_rooms: set[str] = field(default_factory=set)
 
 
 def check_in_progress(lobby: Lobby | None, *, finished: bool = False) -> None:
@@ -43,6 +44,8 @@ def check_in_progress(lobby: Lobby | None, *, finished: bool = False) -> None:
     allowed = {LobbyStatus.PLAYING, LobbyStatus.FINISHED} if finished else {LobbyStatus.PLAYING}
     if lobby is None or lobby.status not in allowed or lobby.case_id is None:
         raise ExplorationError("The game is not in progress.")
+    if not finished and lobby.paused_at is not None:
+        raise ExplorationError("The game is paused while players reconnect.")
 
 
 async def load_game(db: AsyncSession, player: Player, *, finished: bool = False) -> Game:
@@ -53,7 +56,19 @@ async def load_game(db: AsyncSession, player: Player, *, finished: bool = False)
     record = await db.get(CaseRecord, lobby.case_id)
     if record is None:
         raise ExplorationError("The game is not in progress.")
-    return Game(lobby=lobby, case=record.game_case())
+    shared_players = await db.scalars(
+        select(Player).where(Player.lobby_id == lobby.id, Player.rooms_shared.is_(True))
+    )
+    case = record.game_case()
+    shared_rooms: set[str] = set()
+    for shared_player in shared_players:
+        if lobby.solo:
+            shared_rooms.update(room.room for room in case.rooms)
+        else:
+            slot = next((item for item in case.players if item.id == shared_player.slot), None)
+            if slot is not None:
+                shared_rooms.update(slot.rooms)
+    return Game(lobby=lobby, case=case, shared_rooms=shared_rooms)
 
 
 def player_rooms(game: Game, player: Player) -> set[str]:
@@ -61,7 +76,7 @@ def player_rooms(game: Game, player: Player) -> set[str]:
     if game.lobby.solo:
         return {room.room for room in game.case.rooms}
     slot = next((slot for slot in game.case.players if slot.id == player.slot), None)
-    return set(slot.rooms) if slot else set()
+    return (set(slot.rooms) if slot else set()) | game.shared_rooms
 
 
 def object_room(object_id: str) -> str:

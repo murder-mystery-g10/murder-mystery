@@ -111,6 +111,8 @@ async def _check_can_edit(db: AsyncSession, player: Player) -> Lobby:
     lobby = await db.get(Lobby, player.lobby_id)
     if lobby is None or lobby.status != LobbyStatus.PLAYING:
         raise BoardError("The game is not in progress.")
+    if lobby.paused_at is not None:
+        raise BoardError("The game is paused while players reconnect.")
     if player.location != STATION:
         raise BoardError("You can only change the board at the police station.")
     return lobby

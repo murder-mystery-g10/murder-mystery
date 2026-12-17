@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 import uuid
@@ -10,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from backend import accusation, board, exploration, interrogation, lobby
+from backend import accusation, board, exploration, interrogation, lifecycle, lobby
 from backend.ai_client import AIClient
 from backend.models import Accusation, AccusationStatus, AccusationVote, Lobby, Player
 from shared_schemas.game_api import (
@@ -124,19 +125,124 @@ def create_socket_server(
 
     async def _send_lobby_state(db: AsyncSession, game_lobby: Lobby) -> None:
         state = await lobby.load_lobby_state(db, game_lobby, _connected())
-        await sio.emit("lobby:state", state.model_dump(mode="json"), room=lobby_room(game_lobby.id))
+        payload = state.model_dump(mode="json")
+        payload["pause_ends_at"] = (
+            game_lobby.pause_ends_at.isoformat() if game_lobby.pause_ends_at else None
+        )
+        players = await lobby.lobby_players(db, game_lobby.id)
+        by_id = {str(player.id): player for player in players}
+        for item in payload["players"]:
+            player = by_id[item["id"]]
+            item["offline_since"] = (
+                player.offline_since.isoformat() if player.offline_since else None
+            )
+            item["rooms_shared"] = player.rooms_shared
+        await sio.emit("lobby:state", payload, room=lobby_room(game_lobby.id))
 
     async def _send_presence(db: AsyncSession, lobby_id: uuid.UUID) -> None:
         presence = await lobby.load_presence(db, lobby_id, _connected())
-        await sio.emit(
-            "presence:update", presence.model_dump(mode="json"), room=lobby_room(lobby_id)
-        )
+        payload = presence.model_dump(mode="json")
+        players = await lobby.lobby_players(db, lobby_id)
+        by_id = {str(player.id): player for player in players}
+        for item in payload["players"]:
+            player = by_id[item["id"]]
+            item["offline_since"] = (
+                player.offline_since.isoformat() if player.offline_since else None
+            )
+            item["rooms_shared"] = player.rooms_shared
+        await sio.emit("presence:update", payload, room=lobby_room(lobby_id))
 
     async def _send_snapshot(db: AsyncSession, player: Player, to: str) -> None:
         snapshot = await lobby.load_snapshot(db, player, _connected())
-        await sio.emit("game:snapshot", snapshot.model_dump(mode="json"), to=to)
+        payload = snapshot.model_dump(mode="json")
+        game_lobby = await db.get(Lobby, player.lobby_id)
+        payload["unsolved"] = game_lobby.unsolved_result if game_lobby else None
+        await sio.emit("game:snapshot", payload, to=to)
 
-    async def _announce(lobby_id: uuid.UUID, sid: str | None = None) -> None:
+    async def _broadcast_game_state(lobby_id: uuid.UUID, *, board_changed: bool = False) -> None:
+        async with _db() as db:
+            game_lobby = await db.get(Lobby, lobby_id)
+            if game_lobby is None:
+                return
+            if game_lobby.status != LobbyStatus.WAITING:
+                for each in await lobby.lobby_players(db, lobby_id):
+                    await _send_snapshot(db, each, to=player_room(each.id))
+            if board_changed and game_lobby.status == LobbyStatus.PLAYING:
+                players = await lobby.lobby_players(db, lobby_id)
+                if players:
+                    game = await exploration.load_game(db, players[0], finished=True)
+                    state = await board.load_board(db, lobby_id, game.case)
+                    await sio.emit(
+                        "board:state", state.model_dump(mode="json"), room=lobby_room(lobby_id)
+                    )
+            await _send_presence(db, lobby_id)
+
+    async def _sync_lifecycle(lobby_id: uuid.UUID) -> str | None:
+        async with _db() as db:
+            game_lobby = await db.get(Lobby, lobby_id)
+            if game_lobby is None:
+                return None
+            transition = await lifecycle.sync_presence(db, game_lobby, _connected())
+            pause_ends_at = game_lobby.pause_ends_at
+            await db.commit()
+        if transition == "paused":
+            await sio.emit(
+                "game:paused",
+                {"ends_at": pause_ends_at.isoformat() if pause_ends_at else None},
+                room=lobby_room(lobby_id),
+            )
+        elif transition == "resumed":
+            await sio.emit("game:resumed", {}, room=lobby_room(lobby_id))
+        await _announce(lobby_id)
+        if transition is not None:
+            await _broadcast_game_state(lobby_id)
+        return transition
+
+    async def _lifecycle_worker() -> None:
+        """Poll persisted deadlines; database timestamps survive backend restarts."""
+        # Reconcile connections lost during a backend restart.
+        while True:
+            try:
+                async with _db() as db:
+                    active = await db.scalars(
+                        select(Lobby).where(Lobby.status == LobbyStatus.PLAYING)
+                    )
+                    for game_lobby in active:
+                        await lifecycle.sync_presence(db, game_lobby, set())
+                    await db.commit()
+                break
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Lifecycle startup reconciliation failed; retrying.")
+                await asyncio.sleep(1)
+
+        while True:
+            await asyncio.sleep(1)
+            try:
+                async with _db() as db:
+                    changed, unsolved = await lifecycle.process_deadlines(db, _connected())
+                    await db.commit()
+
+                for lobby_id in changed:
+                    await _broadcast_game_state(lobby_id, board_changed=True)
+
+                for lobby_id, result in unsolved:
+                    await sio.emit(
+                        "game:unsolved",
+                        result,
+                        room=lobby_room(lobby_id),
+                    )
+                    await _broadcast_game_state(lobby_id)
+
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Lifecycle worker iteration failed; retrying.")
+
+    async def _announce(
+        lobby_id: uuid.UUID, sid: str | None = None, *, include_pause: bool = True
+    ) -> None:
         """Tell the lobby who is online: lobby:state before the game, presence:update after start.
 
         With `sid` (a new connection once the game has started, even if it has ended), also send
@@ -154,6 +260,20 @@ def create_socket_server(
                 player = await db.get(Player, uuid.UUID(player_id))
                 if player is not None:
                     await _send_snapshot(db, player, to=sid)
+                    if include_pause and game_lobby.paused_at is not None:
+                        await sio.emit(
+                            "game:paused",
+                            {
+                                "ends_at": (
+                                    game_lobby.pause_ends_at.isoformat()
+                                    if game_lobby.pause_ends_at
+                                    else None
+                                )
+                            },
+                            to=sid,
+                        )
+                    if game_lobby.unsolved_result is not None:
+                        await sio.emit("game:unsolved", game_lobby.unsolved_result, to=sid)
             await _send_presence(db, lobby_id)
 
     # --- connection ---------------------------------------------------------------------
@@ -187,7 +307,8 @@ def create_socket_server(
         await sio.enter_room(sid, player_room(player.id))
         online.setdefault(player.id, set()).add(sid)
         logger.info("player %s connected: %s", player.id, sid)
-        await _announce(player.lobby_id, sid)
+        transition = await _sync_lifecycle(player.lobby_id)
+        await _announce(player.lobby_id, sid, include_pause=transition != "paused")
         return True
 
     @sio.event
@@ -202,7 +323,7 @@ def create_socket_server(
         if not sids:
             online.pop(player_id, None)
             lobby_id = uuid.UUID(session["lobby_id"])
-            await _announce(lobby_id)
+            await _sync_lifecycle(lobby_id)
             await _recount_votes(lobby_id)
 
     @sio.on("system:ping")
@@ -230,6 +351,7 @@ def create_socket_server(
             player, _ = await _apply(sid, data, StartGame, lobby.start_game)
         except Refused as refused:
             return _error(str(refused))
+        await _sync_lifecycle(player.lobby_id)
         async with _db() as db:
             game_lobby = await db.get(Lobby, player.lobby_id)
             if game_lobby is not None:
@@ -421,4 +543,6 @@ def create_socket_server(
         await sio.emit("interrogation:answer", answer.model_dump(mode="json"), room=room)
         return _ok()
 
+    # FastAPI's lifespan owns this task and cancels it on shutdown.
+    sio.lifecycle_worker = _lifecycle_worker  # type: ignore[attr-defined]
     return sio

@@ -15,6 +15,16 @@
       "ack": "Ack",
       "description": "Host starts the game"
     },
+    "lobby:leave": {
+      "payload": "LeaveLobby",
+      "ack": "Ack",
+      "description": "Leave the lobby before the game starts"
+    },
+    "lobby:kick": {
+      "payload": "KickPlayer",
+      "ack": "Ack",
+      "description": "Host removes a player from the lobby"
+    },
     "room:enter": {
       "payload": "EnterRoom",
       "ack": "Ack",
@@ -81,9 +91,13 @@
       "payload": "LobbyState",
       "description": "Lobby changed; sent to everyone in it"
     },
+    "lobby:kicked": {
+      "payload": "Kicked",
+      "description": "Sent to a player the host removed from the lobby"
+    },
     "game:snapshot": {
       "payload": "GameSnapshot",
-      "description": "Full personal state, at start and on reconnect"
+      "description": "Full personal state, at start, on reconnect and to everyone when rooms are shared"
     },
     "presence:update": {
       "payload": "PresenceUpdate",
@@ -116,6 +130,18 @@
     "game:ended": {
       "payload": "GameResult",
       "description": "Score, correct answers, reveal and missed clues"
+    },
+    "game:paused": {
+      "payload": "GamePaused",
+      "description": "Fewer than 3 players online; the countdown starts"
+    },
+    "game:resumed": {
+      "payload": "GameResumed",
+      "description": "3 players online again; the game goes on"
+    },
+    "game:unsolved": {
+      "payload": "UnsolvedResult",
+      "description": "The pause countdown ended: correct answers, reveal and missed clues"
     }
   }
 }

@@ -113,12 +113,19 @@ export type Emotion = 'calm' | 'nervous' | 'angry' | 'sad' | 'arrogant' | 'broke
  * Room id, or 'station'
  */
 export type Room1 = string
+/**
+ * When the game ends as unsolved; the scoring timer is stopped until then
+ */
+export type EndsAt = string
 export type Culprit1 = number
 export type Motive1 = number
 export type Method1 = number
 export type TimeBonus = number
 export type UnusedQuestions = number
 export type Total = number
+/**
+ * Time played; paused time does not count
+ */
 export type ElapsedSeconds = number
 export type Reveal = string
 export type Id6 = string
@@ -135,13 +142,28 @@ export type LobbyStatus = 'waiting' | 'playing' | 'finished'
 export type Solo1 = boolean
 export type Id7 = string
 export type Name1 = string
+/**
+ * Passes on when the host leaves: next player in join order in the lobby, next online player in game
+ */
 export type IsHost = boolean
 export type Connected = boolean
+/**
+ * When the player went offline; null while connected
+ */
+export type OfflineSince = string | null
+/**
+ * Offline for 60 s: their rooms are open to the online players and their notebook clues are on the board; stays true after they reconnect
+ */
+export type RoomsShared = boolean
 /**
  * Room id, 'station', or null
  */
 export type Location = string | null
 export type Players = Player[]
+/**
+ * Set only while the game is paused: when it ends as unsolved
+ */
+export type PauseEndsAt = string | null
 export type You = string
 export type Theme = string
 export type StartedAt = string
@@ -175,6 +197,12 @@ export type Answer = string
 export type Intensity = number
 export type Entries = InterrogationEntry[]
 export type Interrogations = SuspectInterrogation[]
+export type Reveal1 = string
+export type MissedClues1 = MissedClue[]
+/**
+ * Time played; paused time does not count
+ */
+export type ElapsedSeconds1 = number
 export type Status = 'ok'
 export type Service = string
 export type Version = string
@@ -194,6 +222,10 @@ export type Text7 = string | null
 export type Object = string
 export type QuestionsLeft1 = number
 export type PlayerName1 = string
+/**
+ * Id of the player to remove from the lobby
+ */
+export type Player1 = string
 export type LobbyCode = string
 export type PlayerId = string
 /**
@@ -457,6 +489,15 @@ export interface EnterRoom {
   room: Room1
 }
 /**
+ * Fewer than 3 players online: no exploring, no questions, no votes until resumed.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "GamePaused".
+ */
+export interface GamePaused {
+  ends_at: EndsAt
+}
+/**
  * This interface was referenced by `GameApi`'s JSON-Schema
  * via the `definition` "GameResult".
  */
@@ -492,6 +533,13 @@ export interface MissedClue {
   room: Room2
 }
 /**
+ * Empty payload. 3 players are online again; the scoring timer runs again.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "GameResumed".
+ */
+export interface GameResumed {}
+/**
  * Everything one player may see. Sent at the start and on every (re)connect.
  *
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -511,6 +559,10 @@ export interface GameSnapshot {
   accusation_options: AccusationOptions
   accusation?: AccusationProposal | null
   result?: GameResult | null
+  /**
+   * Set when the game ended unsolved after a pause
+   */
+  unsolved?: UnsolvedResult | null
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -522,6 +574,7 @@ export interface LobbyState {
   solo: Solo1
   players: Players
   case?: CaseSummary | null
+  pause_ends_at?: PauseEndsAt
 }
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -532,6 +585,8 @@ export interface Player {
   name: Name1
   is_host: IsHost
   connected: Connected
+  offline_since?: OfflineSince
+  rooms_shared?: RoomsShared
   location?: Location
 }
 /**
@@ -580,6 +635,18 @@ export interface InterrogationEntry {
   intensity: Intensity
 }
 /**
+ * The pause countdown ended: the game ends as unsolved and shows the reveal.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "UnsolvedResult".
+ */
+export interface UnsolvedResult {
+  correct: AccusationChoices
+  reveal: Reveal1
+  missed_clues: MissedClues1
+  elapsed_seconds: ElapsedSeconds1
+}
+/**
  * Response of every service's GET /health endpoint.
  *
  * This interface was referenced by `GameApi`'s JSON-Schema
@@ -622,6 +689,27 @@ export interface InterrogationAnswer {
 export interface JoinLobbyRequest {
   player_name: PlayerName1
 }
+/**
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "KickPlayer".
+ */
+export interface KickPlayer {
+  player: Player1
+}
+/**
+ * Empty payload. The host removed you from the lobby; your token no longer works.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "Kicked".
+ */
+export interface Kicked {}
+/**
+ * Empty payload. Leave a lobby that is still waiting; the host role passes on.
+ *
+ * This interface was referenced by `GameApi`'s JSON-Schema
+ * via the `definition` "LeaveLobby".
+ */
+export interface LeaveLobby {}
 /**
  * This interface was referenced by `GameApi`'s JSON-Schema
  * via the `definition` "LobbySession".

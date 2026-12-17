@@ -10,6 +10,10 @@ export interface ClientToServerEvents {
   'lobby:select_case': (payload: Api.SelectCase, ack: (response: Api.Ack) => void) => void
   /** Host starts the game */
   'lobby:start': (payload: Api.StartGame, ack: (response: Api.Ack) => void) => void
+  /** Leave the lobby before the game starts */
+  'lobby:leave': (payload: Api.LeaveLobby, ack: (response: Api.Ack) => void) => void
+  /** Host removes a player from the lobby */
+  'lobby:kick': (payload: Api.KickPlayer, ack: (response: Api.Ack) => void) => void
   /** Move to one of your rooms, or to the station */
   'room:enter': (payload: Api.EnterRoom, ack: (response: Api.Ack) => void) => void
   /** Use a key from your notebook or enter a code */
@@ -40,7 +44,9 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   /** Lobby changed; sent to everyone in it */
   'lobby:state': (payload: Api.LobbyState) => void
-  /** Full personal state, at start and on reconnect */
+  /** Sent to a player the host removed from the lobby */
+  'lobby:kicked': (payload: Api.Kicked) => void
+  /** Full personal state, at start, on reconnect and to everyone when rooms are shared */
   'game:snapshot': (payload: Api.GameSnapshot) => void
   /** Who is where (top bar) */
   'presence:update': (payload: Api.PresenceUpdate) => void
@@ -58,4 +64,10 @@ export interface ServerToClientEvents {
   'accusation:state': (payload: Api.AccusationState) => void
   /** Score, correct answers, reveal and missed clues */
   'game:ended': (payload: Api.GameResult) => void
+  /** Fewer than 3 players online; the countdown starts */
+  'game:paused': (payload: Api.GamePaused) => void
+  /** 3 players online again; the game goes on */
+  'game:resumed': (payload: Api.GameResumed) => void
+  /** The pause countdown ended: correct answers, reveal and missed clues */
+  'game:unsolved': (payload: Api.UnsolvedResult) => void
 }

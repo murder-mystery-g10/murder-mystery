@@ -83,8 +83,19 @@ class LobbyStatus(StrEnum):
 class Player(Schema):
     id: Id
     name: str
-    is_host: bool
+    is_host: bool = Field(
+        description="Passes on when the host leaves: next player in join order in the lobby, "
+        "next online player in game"
+    )
     connected: bool
+    offline_since: datetime | None = Field(
+        default=None, description="When the player went offline; null while connected"
+    )
+    rooms_shared: bool = Field(
+        default=False,
+        description="Offline for 60 s: their rooms are open to the online players and their "
+        "notebook clues are on the board; stays true after they reconnect",
+    )
     location: Id | None = Field(default=None, description="Room id, 'station', or null")
 
 
@@ -94,6 +105,10 @@ class LobbyState(Schema):
     solo: bool
     players: list[Player]
     case: CaseSummary | None = None
+    pause_ends_at: datetime | None = Field(
+        default=None,
+        description="Set only while the game is paused: when it ends as unsolved",
+    )
 
 
 class SelectCase(Schema):
@@ -104,8 +119,32 @@ class StartGame(Schema):
     """Empty payload. Host only; needs the case's player count, or solo mode."""
 
 
+class LeaveLobby(Schema):
+    """Empty payload. Leave a lobby that is still waiting; the host role passes on."""
+
+
+class KickPlayer(Schema):
+    player: Id = Field(description="Id of the player to remove from the lobby")
+
+
+class Kicked(Schema):
+    """Empty payload. The host removed you from the lobby; your token no longer works."""
+
+
 class PresenceUpdate(Schema):
     players: list[Player]
+
+
+class GamePaused(Schema):
+    """Fewer than 3 players online: no exploring, no questions, no votes until resumed."""
+
+    ends_at: datetime = Field(
+        description="When the game ends as unsolved; the scoring timer is stopped until then"
+    )
+
+
+class GameResumed(Schema):
+    """Empty payload. 3 players are online again; the scoring timer runs again."""
 
 
 # --- exploration --------------------------------------------------------------------
@@ -314,7 +353,7 @@ class ScoreBreakdown(Schema):
     time_bonus: int
     unused_questions: int
     total: int
-    elapsed_seconds: int
+    elapsed_seconds: int = Field(description="Time played; paused time does not count")
 
 
 class MissedClue(Schema):
@@ -331,6 +370,15 @@ class GameResult(Schema):
     score: ScoreBreakdown
     reveal: str
     missed_clues: list[MissedClue]
+
+
+class UnsolvedResult(Schema):
+    """The pause countdown ended: the game ends as unsolved and shows the reveal."""
+
+    correct: AccusationChoices
+    reveal: str
+    missed_clues: list[MissedClue]
+    elapsed_seconds: int = Field(description="Time played; paused time does not count")
 
 
 # --- snapshot -----------------------------------------------------------------------
@@ -353,6 +401,9 @@ class GameSnapshot(Schema):
     accusation: AccusationProposal | None = None
     # Set once the game has ended, so a player who reconnects still gets the end screen.
     result: GameResult | None = None
+    unsolved: UnsolvedResult | None = Field(
+        default=None, description="Set when the game ended unsolved after a pause"
+    )
 
 
 # --- event registry -----------------------------------------------------------------
@@ -375,6 +426,8 @@ CLIENT_EVENTS: dict[str, ClientEvent] = {
     "system:ping": ClientEvent(Ping, "Connectivity check", ack=Pong),
     "lobby:select_case": ClientEvent(SelectCase, "Host picks the case"),
     "lobby:start": ClientEvent(StartGame, "Host starts the game"),
+    "lobby:leave": ClientEvent(LeaveLobby, "Leave the lobby before the game starts"),
+    "lobby:kick": ClientEvent(KickPlayer, "Host removes a player from the lobby"),
     "room:enter": ClientEvent(EnterRoom, "Move to one of your rooms, or to the station"),
     "room:unlock": ClientEvent(UnlockRoom, "Use a key from your notebook or enter a code"),
     "object:inspect": ClientEvent(
@@ -395,7 +448,11 @@ CLIENT_EVENTS: dict[str, ClientEvent] = {
 
 SERVER_EVENTS: dict[str, ServerEvent] = {
     "lobby:state": ServerEvent(LobbyState, "Lobby changed; sent to everyone in it"),
-    "game:snapshot": ServerEvent(GameSnapshot, "Full personal state, at start and on reconnect"),
+    "lobby:kicked": ServerEvent(Kicked, "Sent to a player the host removed from the lobby"),
+    "game:snapshot": ServerEvent(
+        GameSnapshot,
+        "Full personal state, at start, on reconnect and to everyone when rooms are shared",
+    ),
     "presence:update": ServerEvent(PresenceUpdate, "Who is where (top bar)"),
     "room:unlocked": ServerEvent(RoomUnlocked, "A door opened for everyone with access"),
     "board:state": ServerEvent(BoardState, "The whole board, after every change"),
@@ -406,6 +463,11 @@ SERVER_EVENTS: dict[str, ServerEvent] = {
     ),
     "accusation:state": ServerEvent(AccusationState, "Accusation proposed, voted or rejected"),
     "game:ended": ServerEvent(GameResult, "Score, correct answers, reveal and missed clues"),
+    "game:paused": ServerEvent(GamePaused, "Fewer than 3 players online; the countdown starts"),
+    "game:resumed": ServerEvent(GameResumed, "3 players online again; the game goes on"),
+    "game:unsolved": ServerEvent(
+        UnsolvedResult, "The pause countdown ended: correct answers, reveal and missed clues"
+    ),
 }
 
 
@@ -452,6 +514,7 @@ def socket_events_markdown() -> str:
         "",
         "Generated from `shared_schemas.game_api`; do not edit by hand.",
         "Payload types are defined in `game-api.schema.json`.",
+        "Game rules behind these events: `docs/game-rules.md`.",
         "",
         "## Client → server",
         "",

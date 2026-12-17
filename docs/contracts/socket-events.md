@@ -2,6 +2,7 @@
 
 Generated from `shared_schemas.game_api`; do not edit by hand.
 Payload types are defined in `game-api.schema.json`.
+Game rules behind these events: `docs/game-rules.md`.
 
 ## Client → server
 
@@ -12,6 +13,8 @@ Every event is answered with an ack.
 | `system:ping` | `Ping` | `Pong` | Connectivity check |
 | `lobby:select_case` | `SelectCase` | `Ack` | Host picks the case |
 | `lobby:start` | `StartGame` | `Ack` | Host starts the game |
+| `lobby:leave` | `LeaveLobby` | `Ack` | Leave the lobby before the game starts |
+| `lobby:kick` | `KickPlayer` | `Ack` | Host removes a player from the lobby |
 | `room:enter` | `EnterRoom` | `Ack` | Move to one of your rooms, or to the station |
 | `room:unlock` | `UnlockRoom` | `Ack` | Use a key from your notebook or enter a code |
 | `object:inspect` | `InspectObject` | `InspectAck` | Click an object; found clues go to your notebook |
@@ -30,7 +33,8 @@ Every event is answered with an ack.
 | Event | Payload | Description |
 |---|---|---|
 | `lobby:state` | `LobbyState` | Lobby changed; sent to everyone in it |
-| `game:snapshot` | `GameSnapshot` | Full personal state, at start and on reconnect |
+| `lobby:kicked` | `Kicked` | Sent to a player the host removed from the lobby |
+| `game:snapshot` | `GameSnapshot` | Full personal state, at start, on reconnect and to everyone when rooms are shared |
 | `presence:update` | `PresenceUpdate` | Who is where (top bar) |
 | `room:unlocked` | `RoomUnlocked` | A door opened for everyone with access |
 | `board:state` | `BoardState` | The whole board, after every change |
@@ -39,3 +43,6 @@ Every event is answered with an ack.
 | `interrogation:unavailable` | `SuspectUnavailable` | The AI did not answer; the question was not used |
 | `accusation:state` | `AccusationState` | Accusation proposed, voted or rejected |
 | `game:ended` | `GameResult` | Score, correct answers, reveal and missed clues |
+| `game:paused` | `GamePaused` | Fewer than 3 players online; the countdown starts |
+| `game:resumed` | `GameResumed` | 3 players online again; the game goes on |
+| `game:unsolved` | `UnsolvedResult` | The pause countdown ended: correct answers, reveal and missed clues |

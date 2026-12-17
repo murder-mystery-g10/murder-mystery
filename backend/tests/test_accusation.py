@@ -1,8 +1,11 @@
 """Accusation and score checks that need no database (CI has no Postgres)."""
 
+import asyncio
 import json
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -11,7 +14,7 @@ from backend.models import Accusation as AccusationRow
 from backend.models import Base
 from backend.models import GameResult as GameResultRow
 from backend.sockets import create_socket_server
-from shared_schemas.case import Case
+from shared_schemas.case import Case, Difficulty
 from shared_schemas.game_api import AccusationChoices
 
 CASE_FILE = Path(__file__).parents[2] / "cases" / "vornicu_1926.json"
@@ -36,11 +39,24 @@ def test_accusation_events_are_registered() -> None:
 
 
 @pytest.mark.parametrize(
-    ("minutes", "bonus"),
-    [(0, 20), (34, 20), (35, 20), (45, 10), (55, 0), (60, -5), (75, -20), (120, -20)],
+    ("difficulty", "minutes", "bonus"),
+    [
+        (Difficulty.EASY, 0, 20),
+        (Difficulty.EASY, 45, 20),
+        (Difficulty.EASY, 60, 5),
+        (Difficulty.EASY, 65, 0),
+        (Difficulty.NORMAL, 0, 20),
+        (Difficulty.NORMAL, 45, 10),
+        (Difficulty.NORMAL, 55, 0),
+        (Difficulty.NORMAL, 60, -5),
+        (Difficulty.HARD, 0, 20),
+        (Difficulty.HARD, 35, 10),
+        (Difficulty.HARD, 45, 0),
+        (Difficulty.HARD, 60, -15),
+    ],
 )
-def test_time_bonus(minutes: int, bonus: int) -> None:
-    assert accusation.time_bonus(minutes * 60) == bonus
+def test_time_bonus(difficulty: Difficulty, minutes: int, bonus: int) -> None:
+    assert accusation.time_bonus(minutes * 60, difficulty) == bonus
 
 
 def test_only_whole_minutes_count() -> None:
@@ -121,6 +137,48 @@ def test_a_stored_score_reads_back_unchanged() -> None:
         elapsed_seconds=breakdown.elapsed_seconds,
     )
     assert accusation.stored_score(row) == breakdown
+
+
+def test_load_result_restores_stored_difficulty() -> None:
+    case = _case()
+    lobby_id = uuid.uuid4()
+    chosen = accusation.correct_choices(case)
+    breakdown = accusation.score(case, chosen, 40 * 60, unused=0)
+
+    row = GameResultRow(
+        lobby_id=lobby_id,
+        accusation_id=uuid.uuid4(),
+        culprit_points=breakdown.culprit,
+        motive_points=breakdown.motive,
+        method_points=breakdown.method,
+        time_bonus=breakdown.time_bonus,
+        unused_questions_bonus=breakdown.unused_questions,
+        total=breakdown.total,
+        elapsed_seconds=breakdown.elapsed_seconds,
+        difficulty=Difficulty.HARD,
+    )
+
+    accepted = AccusationRow(
+        id=row.accusation_id,
+        proposed_by=uuid.uuid4(),
+        culprit=chosen.culprit,
+        motive=chosen.motive,
+        method=chosen.method,
+    )
+
+    db = SimpleNamespace(
+        get=AsyncMock(side_effect=[row, accepted]),
+        scalars=AsyncMock(return_value=[]),
+    )
+    game = SimpleNamespace(
+        case=case,
+        lobby=SimpleNamespace(id=lobby_id),
+    )
+
+    result = asyncio.run(accusation.load_result(db, game))
+
+    assert result is not None
+    assert result.difficulty == Difficulty.HARD
 
 
 # --- unanimous vote, one accusation ------------------------------------------------------

@@ -1,8 +1,11 @@
 """Exploration rules that need no database (CI has no Postgres)."""
 
+import asyncio
 import json
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -14,6 +17,8 @@ from backend.exploration import (
     check_unlock,
     clue_card,
     findable_clues,
+    is_code_hint,
+    load_game,
     object_room,
     object_text,
     player_rooms,
@@ -23,7 +28,7 @@ from backend.exploration import (
 from backend.models import Lobby, Player
 from backend.sockets import create_socket_server
 from shared_schemas import STATION
-from shared_schemas.case import Case
+from shared_schemas.case import Case, Difficulty, case_for_difficulty
 from shared_schemas.game_api import LobbyStatus, UnlockRoom
 
 CASE_FILE = Path(__file__).parents[2] / "cases" / "vornicu_1926.json"
@@ -215,7 +220,61 @@ def test_a_clue_card_shows_what_players_may_see() -> None:
     assert (card.id, card.title, card.text) == (clue.id, clue.title, clue.player_text)
     assert card.room == object_room(clue.object)
     assert card.found_by == str(finder)
+    assert card.is_code_hint is False
+
+
+@pytest.mark.parametrize("clue_id", ["K3", "D3"])
+def test_easy_difficulty_marks_code_hint_clues(clue_id: str) -> None:
+    case = case_for_difficulty(_game().case, Difficulty.EASY)
+
+    assert is_code_hint(case, clue_id) is True
+
+    card = clue_card(case, clue_id, uuid.uuid4())
+    assert card is not None
+    assert card.is_code_hint is True
+
+
+@pytest.mark.parametrize("difficulty", [Difficulty.NORMAL, Difficulty.HARD])
+@pytest.mark.parametrize("clue_id", ["K3", "D3"])
+def test_normal_and_hard_do_not_show_code_hints(difficulty: Difficulty, clue_id: str) -> None:
+    case = case_for_difficulty(_game().case, difficulty)
+
+    assert is_code_hint(case, clue_id) is False
 
 
 def test_an_unknown_clue_has_no_card() -> None:
     assert clue_card(_game().case, "nope", uuid.uuid4()) is None
+
+
+@pytest.mark.parametrize(
+    ("difficulty", "expected_questions"),
+    [
+        (Difficulty.EASY, 8),
+        (Difficulty.NORMAL, 6),
+        (Difficulty.HARD, 4),
+    ],
+)
+def test_loading_game_applies_lobby_difficulty(
+    difficulty: Difficulty, expected_questions: int
+) -> None:
+    lobby = Lobby(
+        status=LobbyStatus.PLAYING,
+        case_id="vornicu_1926",
+        difficulty=difficulty,
+    )
+    player = Player(lobby_id=lobby.id)
+
+    case_data = json.loads(CASE_FILE.read_text(encoding="utf-8"))
+    record = SimpleNamespace(data=case_data)
+
+    db = SimpleNamespace(
+        get=AsyncMock(side_effect=[lobby, record]),
+    )
+
+    game = asyncio.run(load_game(db, player))
+
+    assert game.lobby.difficulty == difficulty
+    assert game.case.difficulty == difficulty
+    assert game.case.questions_per_suspect == expected_questions
+
+    assert db.get.await_count == 2

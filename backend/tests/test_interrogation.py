@@ -19,7 +19,7 @@ from backend.ai_client import AIClient
 from backend.interrogation import Evidence, InterrogationError
 from backend.models import InterrogationEntry, Player
 from shared_schemas.ai_api import Emotion, InterrogateRequest, InterrogateResponse
-from shared_schemas.case import Case, Suspect
+from shared_schemas.case import Case, Difficulty, Suspect, case_for_difficulty
 from shared_schemas.game_api import InterrogationAnswer
 
 CASE_FILE = Path(__file__).parents[2] / "cases" / "vornicu_1926.json"
@@ -56,13 +56,22 @@ def test_interrogation_event_is_registered() -> None:
     assert "interrogation:ask" in sio.handlers["/"]
 
 
-def test_the_team_shares_six_questions_per_suspect() -> None:
-    case = _case()
-    assert case.questions_per_suspect == 6
-    assert interrogation.questions_left(case, 0) == 6
-    assert interrogation.questions_left(case, 5) == 1
-    assert interrogation.questions_left(case, 6) == 0
-    assert interrogation.questions_left(case, 8) == 0
+@pytest.mark.parametrize(
+    ("difficulty", "expected"),
+    [
+        (Difficulty.EASY, 8),
+        (Difficulty.NORMAL, 6),
+        (Difficulty.HARD, 4),
+    ],
+)
+def test_the_team_shares_questions_per_suspect(difficulty: Difficulty, expected: int) -> None:
+    case = case_for_difficulty(_case(), difficulty)
+
+    assert case.questions_per_suspect == expected
+    assert interrogation.questions_left(case, 0) == expected
+    assert interrogation.questions_left(case, expected - 1) == 1
+    assert interrogation.questions_left(case, expected) == 0
+    assert interrogation.questions_left(case, expected + 2) == 0
 
 
 def test_an_unknown_suspect_is_refused() -> None:

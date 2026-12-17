@@ -14,7 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import CaseRecord, FoundClue, Lobby, Player, UnlockedRoom
 from shared_schemas import STATION
-from shared_schemas.case import Case, Clue, KeyLock
+from shared_schemas.case import (
+    DIFFICULTY_SETTINGS,
+    Case,
+    Clue,
+    CodeLock,
+    KeyLock,
+    case_for_difficulty,
+)
 from shared_schemas.game_api import (
     ClueCard,
     EnterRoom,
@@ -35,6 +42,16 @@ class Game:
     case: Case
 
 
+def is_code_hint(case: Case, clue_id: str) -> bool:
+    """Whether a clue hints at a code lock on the current difficulty."""
+    if not DIFFICULTY_SETTINGS[case.difficulty].show_code_hints:
+        return False
+
+    return any(
+        isinstance(room.lock, CodeLock) and clue_id in room.lock.hint_clues for room in case.rooms
+    )
+
+
 def check_in_progress(lobby: Lobby | None, *, finished: bool = False) -> None:
     """Game events need a game in progress; reading the snapshot also works once it ended.
 
@@ -50,10 +67,15 @@ async def load_game(db: AsyncSession, player: Player, *, finished: bool = False)
     lobby = await db.get(Lobby, player.lobby_id)
     check_in_progress(lobby, finished=finished)
     assert lobby is not None and lobby.case_id is not None
+
     record = await db.get(CaseRecord, lobby.case_id)
     if record is None:
         raise ExplorationError("The game is not in progress.")
-    return Game(lobby=lobby, case=record.game_case())
+
+    case = Case.model_validate(record.data)
+    case = case_for_difficulty(case, lobby.difficulty)
+
+    return Game(lobby=lobby, case=case)
 
 
 def player_rooms(game: Game, player: Player) -> set[str]:
@@ -77,6 +99,7 @@ def clue_card(case: Case, clue_id: str, found_by: uuid.UUID) -> ClueCard | None:
     clue = next((clue for clue in case.clues if clue.id == clue_id), None)
     if clue is None:
         return None
+
     return ClueCard(
         id=clue.id,
         title=clue.title,
@@ -84,6 +107,7 @@ def clue_card(case: Case, clue_id: str, found_by: uuid.UUID) -> ClueCard | None:
         text=clue.player_text,
         room=object_room(clue.object),
         found_by=str(found_by),
+        is_code_hint=is_code_hint(case, clue.id),
     )
 
 
@@ -178,6 +202,7 @@ async def inspect_object(
                 text=clue.player_text,
                 room=room,
                 found_by=str(player.id),
+                is_code_hint=is_code_hint(game.case, clue.id),
             )
         )
     return cards, None if cards else object_text(game.case, data.object)

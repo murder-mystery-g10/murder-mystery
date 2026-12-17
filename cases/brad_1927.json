@@ -1,0 +1,946 @@
+{
+  "schema_version": 1,
+  "case_id": "brad_1927",
+  "title": "The Second Wife",
+  "theme": "conac",
+  "difficulty": "normal",
+  "player_count": 4,
+  "questions_per_suspect": 6,
+  "briefing": {
+    "when": "The stormy night of November 19, 1927",
+    "where": "Vornicu Manor, near Turda",
+    "victim": {
+      "name": "Constantin Brad",
+      "age": 61,
+      "description": "A wealthy timber merchant with a heart condition. He bought the manor after Matei Vornicu's death."
+    },
+    "summary": "A year after the Vornicu investigation, a second owner has died in the library. The Brad family and their physician waited for the floodwater to fall before the police could reach the house. Search the six assigned rooms in pairs, share what you find, and use the household's keys rather than forcing doors.",
+    "discovery": "At 22:40, Irina Brad found her husband dead in the library armchair. Dr. Sava confirmed the death. The scene and tea service were secured when the constable arrived.",
+    "coroner_report": [
+      "Estimated time of death: shortly before 22:40.",
+      "No signs of a struggle. The findings are inconsistent with an uncomplicated heart attack.",
+      "The tea service and medicine bottle were sampled. The examiner's reports have been returned to the relevant exhibits."
+    ],
+    "story_hooks": [
+      {
+        "text": "Constantin kept a journal by his chair.",
+        "points_to_room": "library"
+      },
+      {
+        "text": "The retained tea and spare keys were left in the kitchen.",
+        "points_to_room": "kitchen"
+      },
+      {
+        "text": "Sava waited out the storm in the guest room.",
+        "points_to_room": "guest_room"
+      }
+    ]
+  },
+  "truth": {
+    "culprit": "marta",
+    "motive": "Marta wanted revenge for Elisabeta, her sister. She found letters suggesting Constantin had poisoned Elisabeta in 1918 and failed to persuade Sava or the solicitor to reopen the death.",
+    "method": "Marta added arsenic to Constantin's individual cup after taking charge of the evening tray, served it to him in the library, then hid the wrapper in the cold stove.",
+    "timeline": [
+      {
+        "id": "certificate",
+        "time": "1918",
+        "event": "Elisabeta dies. Constantin presses Sava to certify heart failure without an autopsy; he does.",
+        "witnessed_by": [
+          "sava"
+        ],
+        "proven_by": [
+          "O1"
+        ]
+      },
+      {
+        "id": "wedding",
+        "time": "1919",
+        "event": "Constantin marries Irina.",
+        "witnessed_by": [
+          "irina",
+          "tudor"
+        ],
+        "proven_by": [
+          "D3"
+        ]
+      },
+      {
+        "id": "purchase",
+        "time": "1927",
+        "event": "The Brad family buys Vornicu Manor after Matei Vornicu's death.",
+        "witnessed_by": [
+          "marta",
+          "irina",
+          "tudor"
+        ],
+        "proven_by": [
+          "D4"
+        ]
+      },
+      {
+        "id": "letters",
+        "time": "November 1927",
+        "event": "Marta finds and copies letters suggesting Constantin killed Elisabeta. She writes to a solicitor.",
+        "witnessed_by": [
+          "marta"
+        ],
+        "proven_by": [
+          "D1",
+          "H2"
+        ]
+      },
+      {
+        "id": "refusal",
+        "time": "November 1927",
+        "event": "Marta demands that Sava go to the police. When he refuses, she tells him she will hold Constantin to account herself.",
+        "witnessed_by": [
+          "marta",
+          "sava"
+        ],
+        "proven_by": [
+          "O2"
+        ]
+      },
+      {
+        "id": "order",
+        "time": "November 19, afternoon",
+        "event": "Marta collects order 47 and hides the signed receipt under an empty greenhouse pot.",
+        "witnessed_by": [
+          "marta"
+        ],
+        "proven_by": [
+          "S2"
+        ]
+      },
+      {
+        "id": "medicine",
+        "time": "16:00",
+        "event": "Sava administers the prescribed afternoon medication and cancels the planned evening dose.",
+        "witnessed_by": [
+          "sava"
+        ],
+        "proven_by": [
+          "B3",
+          "B4",
+          "O3"
+        ]
+      },
+      {
+        "id": "greenhouse",
+        "time": "17:45",
+        "event": "Irina prunes foxglove and leaves the cuttings bundled for disposal.",
+        "witnessed_by": [
+          "irina"
+        ],
+        "proven_by": [
+          "S1",
+          "S3"
+        ]
+      },
+      {
+        "id": "jewellery",
+        "time": "18:10",
+        "event": "Irina leaves a jeweller's receipt at the back door for a messenger who never arrives.",
+        "witnessed_by": [
+          "irina"
+        ],
+        "proven_by": [
+          "H4"
+        ]
+      },
+      {
+        "id": "argument",
+        "time": "20:55",
+        "event": "Tudor and Constantin argue about Tudor's secret marriage. Constantin threatens his inheritance.",
+        "witnessed_by": [
+          "tudor",
+          "marta"
+        ],
+        "proven_by": [
+          "H1",
+          "D2",
+          "D5"
+        ]
+      },
+      {
+        "id": "deed",
+        "time": "21:30",
+        "event": "Sava gives Tudor his registered settlement and stays with him in the guest room from 21:32 to 21:44 to go over the deed.",
+        "witnessed_by": [
+          "tudor",
+          "sava"
+        ],
+        "proven_by": [
+          "O4"
+        ]
+      },
+      {
+        "id": "handover",
+        "time": "21:35",
+        "event": "Irina sees Marta receive the tea tray and watches her carry it out of the kitchen alone.",
+        "witnessed_by": [
+          "irina",
+          "marta"
+        ],
+        "proven_by": [
+          "H3",
+          "K4"
+        ]
+      },
+      {
+        "id": "stairs",
+        "time": "21:38",
+        "event": "From the guest room doorway, Tudor sees Marta pass toward the library with the tray. Sava stays beside the bed reading the deed.",
+        "witnessed_by": [
+          "tudor",
+          "marta"
+        ],
+        "proven_by": [
+          "B1"
+        ]
+      },
+      {
+        "id": "serving",
+        "time": "21:40",
+        "event": "Marta serves Constantin the poisoned cup in the library and asks him about Elisabeta. Constantin records the visit.",
+        "witnessed_by": [
+          "marta"
+        ],
+        "proven_by": [
+          "B1",
+          "K1",
+          "K4"
+        ]
+      },
+      {
+        "id": "cup",
+        "time": "21:45",
+        "event": "Constantin drinks the tea and marks the time. He later notes sudden pain and illness; no suspect sees the onset.",
+        "witnessed_by": [],
+        "proven_by": [
+          "B2",
+          "K1"
+        ]
+      },
+      {
+        "id": "wrapper",
+        "time": "22:05",
+        "event": "Marta pushes the already scorched wrapper behind the ash lip of the unlit kitchen stove.",
+        "witnessed_by": [
+          "marta"
+        ],
+        "proven_by": [
+          "K5"
+        ]
+      },
+      {
+        "id": "death",
+        "time": "22:25",
+        "event": "Constantin dies in the library armchair.",
+        "witnessed_by": [],
+        "proven_by": []
+      },
+      {
+        "id": "discovery",
+        "time": "22:40",
+        "event": "Irina finds Constantin in the armchair. Sava confirms the death and a constable secures the room when the road clears.",
+        "witnessed_by": [
+          "irina",
+          "sava"
+        ],
+        "proven_by": [
+          "B5"
+        ]
+      }
+    ]
+  },
+  "suspects": [
+    {
+      "id": "marta",
+      "name": "Marta Ionescu",
+      "age": 46,
+      "role": "Housekeeper and former companion to Elisabeta Brad",
+      "archetype": "marta",
+      "personality": "Thin, with grey hair in a bun, a black high-neck dress and a grey apron. Restrained, observant and emotionally controlled; she mistakes silence for loyalty until it costs her sister justice.",
+      "speech_style": "Short, precise sentences and formal titles. When shaken, she talks about Elisabeta in the present tense.",
+      "initial_statement": "I left the tray for the household service. I did not go into the library that evening.",
+      "secret": "She poisoned Constantin in revenge for Elisabeta's death.",
+      "lies_about": [
+        "Claims she left the tray in the kitchen",
+        "Denies collecting trade order 47",
+        "Denies seeking revenge"
+      ],
+      "deflects_to": [
+        {
+          "suspect": "tudor",
+          "claim": "Tudor's quarrel about the mill could be heard from the hall."
+        },
+        {
+          "suspect": "irina",
+          "claim": "Madam kept foxglove in the greenhouse."
+        },
+        {
+          "suspect": "sava",
+          "claim": "Ask why the doctor kept a two-dose worksheet.",
+          "from_difficulty": "hard"
+        }
+      ],
+      "testimonies": [],
+      "break_stages": [
+        {
+          "triggers": [
+            [
+              "B1",
+              "S2"
+            ]
+          ],
+          "admits": "She admits that she personally served Constantin and collected order 47. She says she asked him about Elisabeta before leaving."
+        }
+      ]
+    },
+    {
+      "id": "irina",
+      "name": "Irina Brad",
+      "age": 34,
+      "role": "Constantin's second wife and keeper of the greenhouse",
+      "archetype": "irina",
+      "personality": "Elegant in a dark green evening dress and pearls, with bobbed hair. She is brisk and socially adept but is tired of having every kindness treated as a debt.",
+      "speech_style": "Well-turned, measured sentences; under pressure she answers with clipped practical details.",
+      "initial_statement": "I found him in the library. My evening was spent with the household accounts, and the family jewellery has never left my keeping.",
+      "secret": "She has been selling family jewellery to pay her brother's debts.",
+      "lies_about": [
+        "Denies selling the family brooches",
+        "Avoids explaining the receipt at the back door"
+      ],
+      "deflects_to": [
+        {
+          "suspect": "tudor",
+          "claim": "Tudor had words with his father over the mill."
+        },
+        {
+          "suspect": "sava",
+          "claim": "The doctor kept his own account of every dose."
+        },
+        {
+          "suspect": "tudor",
+          "claim": "Constantin had drafted a notice about Tudor's inheritance.",
+          "from_difficulty": "hard"
+        }
+      ],
+      "testimonies": [
+        {
+          "id": "irina_tray",
+          "fact": "At 21:35 I handed the tea tray to Marta. She carried it out alone.",
+          "trigger": "who took Constantin's tea from the kitchen, or the 21:35 tea handover",
+          "event": "handover",
+          "gated_from": "hard"
+        },
+        {
+          "id": "irina_cuttings",
+          "fact": "I pruned the foxgloves before supper and left the cuttings bundled for disposal.",
+          "trigger": "what happened to the cut foxglove stems",
+          "event": "greenhouse"
+        }
+      ],
+      "break_stages": [
+        {
+          "triggers": [
+            [
+              "H4"
+            ]
+          ],
+          "admits": "She admits selling the brooches and sending the money to her brother's creditor."
+        }
+      ]
+    },
+    {
+      "id": "tudor",
+      "name": "Tudor Brad",
+      "age": 29,
+      "role": "Constantin's son by his first marriage",
+      "archetype": "tudor",
+      "personality": "Tall, in a wrinkled tweed suit with a loosened tie and thin moustache. Rebellious and resentful, he is far more protective of his wife than of his position.",
+      "speech_style": "Blunt, impatient replies; his voice softens when speaking of the school or his wife.",
+      "initial_statement": "Yes, we argued. I went upstairs afterwards. There is no wife and no marriage for you to drag into this.",
+      "secret": "He secretly married a village schoolteacher. His father threatened to disinherit him.",
+      "lies_about": [
+        "Denies marrying the schoolteacher",
+        "Minimises the subject of the argument"
+      ],
+      "deflects_to": [
+        {
+          "suspect": "sava",
+          "claim": "Ask the doctor what his signature on the medicine card means."
+        },
+        {
+          "suspect": "irina",
+          "claim": "Ask Irina what she cut in the greenhouse before supper.",
+          "from_difficulty": "hard"
+        }
+      ],
+      "testimonies": [
+        {
+          "id": "tudor_tray",
+          "fact": "At about 21:38 I saw Marta with the tray, walking toward the library.",
+          "trigger": "who passed the guest room carrying the tea tray",
+          "event": "stairs",
+          "gated_from": "hard"
+        },
+        {
+          "id": "tudor_deed",
+          "fact": "Sava was with me in the guest room until 21:44, checking the deed.",
+          "trigger": "who was with you while you checked the settlement deed",
+          "event": "deed"
+        }
+      ],
+      "break_stages": [
+        {
+          "triggers": [
+            [
+              "D2"
+            ]
+          ],
+          "admits": "He admits the marriage and says the threat over it provoked the argument."
+        }
+      ]
+    },
+    {
+      "id": "sava",
+      "name": "Dr. Emil Sava",
+      "age": 48,
+      "role": "Local physician stranded overnight by the storm",
+      "archetype": "sava",
+      "personality": "Heavyset, with metal-framed glasses, a waistcoat, pocket watch and a short greying beard. Methodical about current practice but ashamed of the compromise he made to keep his position in 1918.",
+      "speech_style": "Careful distinctions, specific times and conspicuously passive wording when challenged.",
+      "initial_statement": "I attended him in the afternoon. I gave no evening dose. The old certificate was issued in the ordinary course of my duties.",
+      "secret": "He signed Elisabeta's death certificate without an autopsy at Constantin's request.",
+      "lies_about": [
+        "Claims the 1918 certificate followed ordinary procedure",
+        "Downplays Constantin's pressure"
+      ],
+      "deflects_to": [
+        {
+          "suspect": "tudor",
+          "claim": "Tudor was furious with his father earlier."
+        },
+        {
+          "suspect": "irina",
+          "claim": "The lady's cutting list tells you she handled the plants.",
+          "from_difficulty": "hard"
+        }
+      ],
+      "testimonies": [
+        {
+          "id": "sava_deed",
+          "fact": "Tudor was with me from 21:32 until 21:44. We were reading his registered settlement.",
+          "trigger": "Tudor's whereabouts during the tea service or the time on the deed record",
+          "event": "deed"
+        },
+        {
+          "id": "sava_dose",
+          "fact": "I gave only the afternoon dose and cancelled the evening entry.",
+          "trigger": "whether he gave any evening medication",
+          "event": "medicine"
+        }
+      ],
+      "break_stages": [
+        {
+          "triggers": [
+            [
+              "O1"
+            ]
+          ],
+          "admits": "He admits signing without an autopsy at Constantin's request and acknowledges the certificate cannot establish how Elisabeta died."
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "room": "hall"
+    },
+    {
+      "room": "library"
+    },
+    {
+      "room": "kitchen"
+    },
+    {
+      "room": "master_bedroom",
+      "lock": {
+        "type": "key",
+        "key_clue": "B5"
+      }
+    },
+    {
+      "room": "guest_room",
+      "lock": {
+        "type": "key",
+        "key_clue": "K2"
+      }
+    },
+    {
+      "room": "greenhouse",
+      "lock": {
+        "type": "code",
+        "code": "1919",
+        "hint_clues": [
+          "K3",
+          "D3"
+        ]
+      }
+    }
+  ],
+  "players": [
+    {
+      "id": "J1",
+      "rooms": [
+        "hall",
+        "library",
+        "master_bedroom"
+      ]
+    },
+    {
+      "id": "J2",
+      "rooms": [
+        "library",
+        "kitchen",
+        "greenhouse"
+      ]
+    },
+    {
+      "id": "J3",
+      "rooms": [
+        "hall",
+        "guest_room",
+        "greenhouse"
+      ]
+    },
+    {
+      "id": "J4",
+      "rooms": [
+        "kitchen",
+        "master_bedroom",
+        "guest_room"
+      ]
+    }
+  ],
+  "clues": [
+    {
+      "id": "H1",
+      "object": "hall.victor_coat",
+      "type": "F",
+      "icon": "letter",
+      "title": "Threat in Tudor's pocket",
+      "player_text": "An unsent note in Tudor's tweed coat reads: ‘Take the mill from me and you will regret it.’",
+      "proves": "Tudor threatened his father over the mill."
+    },
+    {
+      "id": "H2",
+      "object": "hall.mail_tray",
+      "type": "C",
+      "icon": "letter",
+      "title": "The solicitor's reply",
+      "player_text": "A reply addressed to Marta Ionescu reads: ‘Your sister Elisabeta died in 1918. The letters you found warrant inquiry, but the original certificate names heart failure. I cannot reopen this on copies alone.’",
+      "proves": "Marta had sought redress for Elisabeta's death before the murder.",
+      "pillar": "motive"
+    },
+    {
+      "id": "H3",
+      "object": "hall.guest_register",
+      "type": "C",
+      "icon": "document",
+      "title": "Evening duty slip",
+      "player_text": "A duty slip tucked into the register has a signed handover at 21:35. Irina initialled the dispatch of the tea service. Marta signed for it and wrote ‘Mr. Brad's library, by hand; no other service tonight.’",
+      "proves": "Marta took sole charge of the library tea after it left the kitchen.",
+      "pillar": "opportunity"
+    },
+    {
+      "id": "H4",
+      "object": "hall.back_door",
+      "type": "P",
+      "icon": "letter",
+      "title": "Jeweller's collection receipt",
+      "player_text": "A folded receipt is caught in the inside door jamb, where Irina left it for the messenger. It names Irina as seller of two Brad brooches and directs payment to her brother's creditor.",
+      "proves": "Irina was disposing of family jewellery to pay her brother's debts."
+    },
+    {
+      "id": "H5",
+      "object": "hall.doctor_coat",
+      "type": "F",
+      "icon": "document",
+      "title": "Sava's dosing worksheet",
+      "player_text": "A discarded worksheet in Sava's coat shows two doses beside Constantin's name. The second entry has no date or signature.",
+      "proves": "The worksheet suggests Sava may have given a second dose.",
+      "from_difficulty": "hard"
+    },
+    {
+      "id": "B1",
+      "object": "library.journal",
+      "type": "C",
+      "icon": "document",
+      "title": "Constantin's last entry",
+      "player_text": "The last complete line in Constantin's hand is dated 21:40: ‘Marta set the tray beside me herself. She asked whether I remembered what I gave Elisabeta.’",
+      "proves": "Constantin independently identified Marta as the person who delivered his tea.",
+      "pillar": "opportunity"
+    },
+    {
+      "id": "B2",
+      "object": "library.blotter",
+      "type": "C",
+      "icon": "document",
+      "title": "Notes from the onset",
+      "player_text": "Under the blotter's edge, Constantin wrote ‘Tea, 21:45’ and later, in a shaking hand, ‘sudden pain, sick, send for help.’ A constable's scene annotation records fresh tea in the cup and no other drink.",
+      "proves": "The victim's last notes put the sudden illness after the evening tea, supporting the laboratory finding.",
+      "pillar": "method"
+    },
+    {
+      "id": "B3",
+      "object": "library.medicine_bottle",
+      "type": "E",
+      "icon": "bottle",
+      "title": "White-capped medicine bottle",
+      "player_text": "The bottle still has its white cap. The examiner's tag records that its contents match the prescription and that the cup contains neither the prescribed drug nor foxglove residue. The marked fill line is unchanged from the doctor's afternoon entry.",
+      "proves": "Neither the prescribed drops nor foxglove account for the poison in the tea.",
+      "refutes": [
+        "S1",
+        "S3"
+      ]
+    },
+    {
+      "id": "B4",
+      "object": "library.drawer",
+      "type": "F",
+      "icon": "document",
+      "title": "Signed treatment entry",
+      "player_text": "Constantin's treatment card is filed in the drawer. Sava signed beneath an afternoon administration of heart medication. A pencilled question mark sits beside the evening line.",
+      "proves": "Sava handled Constantin's treatment, making a medication error plausible at first."
+    },
+    {
+      "id": "B5",
+      "object": "library.armchair",
+      "type": "A",
+      "icon": "key",
+      "title": "Master bedroom key",
+      "player_text": "A key on Constantin's ring lies under the armchair, where his hand fell. Its tag reads ‘Master Bedroom.’",
+      "proves": "Opens the master bedroom."
+    },
+    {
+      "id": "K1",
+      "object": "kitchen.tea_tray",
+      "type": "C",
+      "icon": "document",
+      "title": "Examiner's return for the cup",
+      "player_text": "The police return slip on the tea tray identifies arsenic in the residue of Constantin's cup. The sample from the rest of the service was clear.",
+      "proves": "The fatal poison was in Constantin's individual tea, not in the rest of the service.",
+      "pillar": "method"
+    },
+    {
+      "id": "K2",
+      "object": "kitchen.key_board",
+      "type": "A",
+      "icon": "key",
+      "title": "Guest room key",
+      "player_text": "One spare key remains on the board, under the guest room label.",
+      "proves": "Opens the guest room."
+    },
+    {
+      "id": "K3",
+      "object": "kitchen.gardener_notebook",
+      "type": "A",
+      "icon": "document",
+      "title": "Gardener's code reminder",
+      "player_text": "The gardener copied Irina's rule into the notebook: ‘The four digits are the year on the wedding photograph in the master bedroom.’ There is no year on this page.",
+      "proves": "Identifies which date forms the greenhouse combination."
+    },
+    {
+      "id": "K4",
+      "object": "kitchen.top_shelf",
+      "type": "C",
+      "icon": "document",
+      "title": "Retained kitchen sample",
+      "player_text": "A police seizure slip is wedged against the shelf ledger. The examiner cleared the retained sample from the same pot of tea, poured off before Marta collected the tray.",
+      "proves": "The tea was uncontaminated in the kitchen pot, narrowing the poisoning to the individual cup.",
+      "pillar": "method"
+    },
+    {
+      "id": "K5",
+      "object": "kitchen.stove",
+      "type": "C",
+      "icon": "document",
+      "title": "Charred supplier's wrapper",
+      "player_text": "Caught behind the ash lip of the cold stove is a scorched wrapper, pushed into old ash. The surviving print identifies an arsenic-labelled trade product, order 47. A constable's mark records residue consistent with the cup sample.",
+      "proves": "The discarded wrapper ties the poison to a specific purchase.",
+      "pillar": "means"
+    },
+    {
+      "id": "D1",
+      "object": "master_bedroom.photo_frame",
+      "type": "C",
+      "icon": "letter",
+      "title": "Letters behind Elisabeta's photograph",
+      "player_text": "Behind Elisabeta's portrait are extracts in Marta's hand. One copies Constantin's warning to an old clerk: ‘No one must connect what I put in her tea with the death certificate.’ Marta has underlined ‘her tea’ twice.",
+      "proves": "Marta had specific grounds to suspect Constantin of poisoning her sister.",
+      "pillar": "motive"
+    },
+    {
+      "id": "D2",
+      "object": "master_bedroom.desk_drawer",
+      "type": "P",
+      "icon": "document",
+      "title": "Marriage certificate",
+      "player_text": "An opened envelope holds a civil marriage certificate for Tudor Brad and the village schoolteacher. Constantin wrote ‘without my consent’ on the envelope.",
+      "proves": "Tudor's argument concerned a marriage he had concealed."
+    },
+    {
+      "id": "D3",
+      "object": "master_bedroom.wedding_photo",
+      "type": "A",
+      "icon": "photo",
+      "title": "Wedding photograph dated 1919",
+      "player_text": "Constantin and Irina stand stiffly in their wedding photograph. The plate beneath it reads 1919.",
+      "proves": "Supplies the wedding year named by the gardener's notebook."
+    },
+    {
+      "id": "D4",
+      "object": "master_bedroom.nightstand",
+      "type": "T",
+      "icon": "document",
+      "title": "Manor purchase inventory",
+      "player_text": "The Brad family's 1927 purchase inventory lists several furnishings left by the Vornicu estate. Irina added ‘keep the portraits in this room’ in the margin.",
+      "proves": "The Brads bought the manor after Matei Vornicu's death."
+    },
+    {
+      "id": "D5",
+      "object": "master_bedroom.desk",
+      "type": "F",
+      "icon": "letter",
+      "title": "Draft disinheritance notice",
+      "player_text": "An unsigned draft in Constantin's desk promises to disinherit Tudor by morning. In the margin he wrote, ‘He still believes I can take everything.’",
+      "proves": "The draft suggests Tudor had a deadline to protect his inheritance.",
+      "from_difficulty": "hard"
+    },
+    {
+      "id": "O1",
+      "object": "guest_room.medical_bag",
+      "type": "P",
+      "icon": "document",
+      "title": "Elisabeta's death certificate",
+      "player_text": "Inside Sava's closed medical bag is his copy of Elisabeta's 1918 certificate. A note in Constantin's hand says, ‘No examination. Sign what we agreed.’",
+      "proves": "Sava certified a death without an autopsy at Constantin's request."
+    },
+    {
+      "id": "O2",
+      "object": "guest_room.briefcase",
+      "type": "C",
+      "icon": "letter",
+      "title": "Sava's reply to Marta",
+      "player_text": "Sava kept a reply he never sent: ‘Miss Ionescu, you asked that I tell the police what really happened to your sister. I refused. You said that if the law would not hold him to account, you would.’",
+      "proves": "Marta had explicitly threatened to take revenge for Elisabeta.",
+      "pillar": "motive"
+    },
+    {
+      "id": "O3",
+      "object": "guest_room.nightstand",
+      "type": "E",
+      "icon": "document",
+      "title": "Dated duplicate treatment ledger",
+      "player_text": "Sava's signed duplicate logs one afternoon dose and a cancelled evening dose. The two-dose worksheet referred to the previous day's plan and was superseded. The examiner's cross-reference confirms no medicine in the fatal cup.",
+      "proves": "Sava did not give an extra evening dose, and the prescribed medication was not the poison.",
+      "refutes": [
+        "B4",
+        "H5"
+      ]
+    },
+    {
+      "id": "O4",
+      "object": "guest_room.bed",
+      "type": "E",
+      "icon": "document",
+      "title": "Registered settlement and evening record",
+      "player_text": "Beside the coverlet is Sava's witness copy of the registered deed irrevocably settling the mill on Tudor. Tudor signed for his copy at 21:30. Separate entries signed by both men put him with Sava in the guest room from 21:32 to 21:44 while they checked the deed.",
+      "proves": "The mill was already secured, and Tudor was with Sava while Marta carried the tea.",
+      "refutes": [
+        "H1",
+        "D5"
+      ]
+    },
+    {
+      "id": "O5",
+      "object": "guest_room.lantern",
+      "type": "T",
+      "icon": "document",
+      "title": "Household note for a stranded guest",
+      "player_text": "A note tucked beside the lantern says that the flooded road is impassable and a bed has been made up for Dr. Sava.",
+      "proves": "The storm explains why the visiting doctor stayed overnight."
+    },
+    {
+      "id": "S1",
+      "object": "greenhouse.foxglove_pots",
+      "type": "F",
+      "icon": "item",
+      "title": "Irina's foxgloves",
+      "player_text": "The foxgloves are recognisable from their tall flower spikes. Several stems have been cut. Irina's name is on the care label.",
+      "proves": "Irina had access to a plant that could explain an apparent heart-medication incident."
+    },
+    {
+      "id": "S2",
+      "object": "greenhouse.empty_pot",
+      "type": "C",
+      "icon": "document",
+      "title": "Receipt under the empty pot",
+      "player_text": "A dry receipt beneath the empty pot records trade order 47 in Marta Ionescu's name. The merchant marked it collected and had Marta sign for it.",
+      "proves": "Marta personally collected the product whose discarded wrapper was found in the kitchen.",
+      "pillar": "means"
+    },
+    {
+      "id": "S3",
+      "object": "greenhouse.workbench",
+      "type": "F",
+      "icon": "document",
+      "title": "Irina's cutting list",
+      "player_text": "A list in Irina's hand records cut foxglove stems and ‘set aside before supper.’ It gives no destination.",
+      "proves": "Irina deliberately handled cut foxglove that evening.",
+      "from_difficulty": "hard"
+    }
+  ],
+  "object_texts": [
+    {
+      "object": "hall.doctor_coat",
+      "text": "The physician's raincoat is drying by the door. Its hem is still damp from his arrival."
+    },
+    {
+      "object": "hall.floor",
+      "text": "The runner is damp near the entrance, where Sava wiped his boots before dinner."
+    },
+    {
+      "object": "hall.stairs",
+      "text": "The stair carpet has been newly pinned down. Voices downstairs carry to the landing."
+    },
+    {
+      "object": "library.cigar_box",
+      "text": "Constantin's cigars are arranged by length. He had saved the last row for a buyer from Cluj."
+    },
+    {
+      "object": "library.cabinet",
+      "text": "The Brad timber catalogues are shelved here between old estate account books."
+    },
+    {
+      "object": "library.window",
+      "text": "The library window is latched. Rain has dried in streaks on the outside of the glass."
+    },
+    {
+      "object": "library.clock",
+      "text": "The clock is still running. Its chime was loud enough to be heard from the hall."
+    },
+    {
+      "object": "library.fireplace",
+      "text": "The fireplace is cold. The grate was swept before the Brads' evening meal."
+    },
+    {
+      "object": "library.telephone",
+      "text": "The line is dead. The constable says a branch brought it down during the storm."
+    },
+    {
+      "object": "kitchen.calendar",
+      "text": "A timber delivery for Monday has been circled. Constantin was expected to meet the driver."
+    },
+    {
+      "object": "kitchen.bell_board",
+      "text": "The labels have been rewritten in Marta's small, square handwriting since the family moved in."
+    },
+    {
+      "object": "kitchen.sink",
+      "text": "The supper dishes were washed. The library tray was set aside for the constable."
+    },
+    {
+      "object": "master_bedroom.bed",
+      "text": "The bed is made. Irina sent the maid away before the household finished supper."
+    },
+    {
+      "object": "master_bedroom.stove",
+      "text": "The bedroom stove is unlit. Irina had asked for it to be swept before the first frost."
+    },
+    {
+      "object": "master_bedroom.washstand",
+      "text": "The basin is empty. The washstand smells faintly of Irina's violet soap."
+    },
+    {
+      "object": "master_bedroom.desk",
+      "text": "The desktop is reserved for Constantin's correspondence. The visible papers concern timber deliveries."
+    },
+    {
+      "object": "guest_room.washbasin",
+      "text": "There are water marks in the basin from Sava washing up after his journey."
+    },
+    {
+      "object": "guest_room.stove",
+      "text": "The guest-room stove is cold; Sava expected to leave before the storm closed the road."
+    },
+    {
+      "object": "guest_room.window",
+      "text": "The window is shut against rain from the road. It overlooks the flooded drive."
+    },
+    {
+      "object": "greenhouse.chair",
+      "text": "Irina's single chair faces the glass. She sits there to check which pots need turning."
+    },
+    {
+      "object": "greenhouse.workbench",
+      "text": "Irina has cleared most of the bench for winter work; the wood is scored by years of potting."
+    },
+    {
+      "object": "greenhouse.road_window",
+      "text": "Beyond the glass, standing water covers the track down to the road."
+    },
+    {
+      "object": "greenhouse.ferns",
+      "text": "The ferns arrived with the Brad household and have already outgrown their shade."
+    },
+    {
+      "object": "greenhouse.stacked_pots",
+      "text": "The cleaned pots are stacked by size, ready for Irina's spring orders."
+    }
+  ],
+  "accusation": {
+    "motive_options": [
+      {
+        "id": "revenge",
+        "text": "Avenge Elisabeta Brad's death."
+      },
+      {
+        "id": "jewellery",
+        "text": "Conceal the sale of the family's jewellery."
+      },
+      {
+        "id": "inheritance",
+        "text": "Prevent Constantin from taking away the mill."
+      },
+      {
+        "id": "certificate",
+        "text": "Suppress evidence of a fraudulent death certificate."
+      }
+    ],
+    "correct_motive": "revenge",
+    "method_options": [
+      {
+        "id": "foxglove",
+        "text": "Poison the tea with foxglove from the greenhouse."
+      },
+      {
+        "id": "arsenic_tea",
+        "text": "Put arsenic in Constantin's individual cup of evening tea."
+      },
+      {
+        "id": "medicine",
+        "text": "Give a second dose of Constantin's prescribed heart medicine."
+      },
+      {
+        "id": "natural",
+        "text": "Let a natural heart attack masquerade as poisoning."
+      }
+    ],
+    "correct_method": "arsenic_tea"
+  },
+  "reveal": "Marta Ionescu killed Constantin Brad. In the letters hidden behind Elisabeta's photograph she found reason to believe Constantin had poisoned her sister in 1918. Sava had signed the certificate without an autopsy, and the solicitor could not reopen the case on copies alone. When Sava refused to speak, Marta decided to take revenge. The letters explain her belief; they are not a verdict on Elisabeta's death.\n\nThe receipt under the greenhouse pot and the wrapper in the cold kitchen stove carry the same order number. Marta collected that order. The examiner identified arsenic in Constantin's cup, while the retained kitchen sample was clear. Marta signed for the tray at 21:35. Constantin recorded her visit at 21:40, drank the tea at 21:45, and wrote down the onset of his illness. Marta poisoned his cup between the kitchen handover and the service, then concealed the wrapper. The chain of exhibits establishes the solution without her admission.\n\nIrina sold jewels to pay her brother's debts. She cut foxglove for disposal, and the cup contained no foxglove. Tudor had secretly married a schoolteacher. His father threatened him, but the mill was already settled on him and Sava was with him when Marta carried the tray. Sava concealed his misconduct in 1918. His treatment record shows no evening dose, and the original white-capped medicine was not the source of the poison."
+}

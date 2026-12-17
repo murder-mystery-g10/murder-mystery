@@ -6,4 +6,9 @@ and passes the checklist in [docs/case-design.md](../docs/case-design.md).
 
 The backend loads these cases, and the host picks one in the lobby.
 
-**Status:** one case, [vornicu_1926.json](vornicu_1926.json) ("Death at Vornicu Manor"). `ai-service/tests/test_cases.py` checks that every file here matches the schema. **Owner:** the AI team, which generates and validates the cases.
+- [Death at Vornicu Manor](vornicu_1926.json)
+- [The Second Wife](brad_1927.json)
+
+`ai-service/tests/test_cases.py` checks that every file here matches the schema.
+See the [case creation pipeline](../docs/case-pipeline.md) to add another case.
+The AI team authors and validates the cases.

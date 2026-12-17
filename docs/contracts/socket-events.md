@@ -12,6 +12,8 @@ Every event is answered with an ack.
 | `system:ping` | `Ping` | `Pong` | Connectivity check |
 | `lobby:select_case` | `SelectCase` | `Ack` | Host picks the case |
 | `lobby:start` | `StartGame` | `Ack` | Host starts the game |
+| `lobby:leave` | `LeaveLobby` | `Ack` | Leave the lobby before the game starts |
+| `lobby:kick` | `KickPlayer` | `Ack` | Host removes a player from the lobby |
 | `room:enter` | `EnterRoom` | `Ack` | Move to one of your rooms, or to the station |
 | `room:unlock` | `UnlockRoom` | `Ack` | Use a key from your notebook or enter a code |
 | `object:inspect` | `InspectObject` | `InspectAck` | Click an object; found clues go to your notebook |
@@ -30,6 +32,7 @@ Every event is answered with an ack.
 | Event | Payload | Description |
 |---|---|---|
 | `lobby:state` | `LobbyState` | Lobby changed; sent to everyone in it |
+| `lobby:kicked` | `Kicked` | Sent to a player the host removed from the lobby |
 | `game:snapshot` | `GameSnapshot` | Full personal state, at start and on reconnect |
 | `presence:update` | `PresenceUpdate` | Who is where (top bar) |
 | `room:unlocked` | `RoomUnlocked` | A door opened for everyone with access |

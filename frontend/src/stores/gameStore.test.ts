@@ -24,6 +24,52 @@ describe('gameStore', () => {
     expect(useLobbyStore.getState().lobby?.status).toBe('playing')
   })
 
+  it('uses the server pause deadline and clears it only when the server resumes', () => {
+    const endsAt = '2026-12-13T12:05:00Z'
+    useGameStore.getState().applyGamePaused({ ends_at: endsAt })
+    useGameStore.getState().applyGamePaused({ ends_at: endsAt })
+    expect(useGameStore.getState().pauseEndsAt).toBe(endsAt)
+
+    useGameStore.getState().applyGameResumed({})
+    useGameStore.getState().applyGameResumed({})
+    expect(useGameStore.getState().pauseEndsAt).toBeNull()
+  })
+
+  it('resets pause state from the reconnect snapshot before replayed pause events', () => {
+    useGameStore.getState().applyGamePaused({ ends_at: '2026-12-13T12:05:00Z' })
+    for (const listener of socketLib.socket.listeners('disconnect')) listener('transport close')
+
+    const snapshot = makeSnapshot()
+    useGameStore.getState().applySnapshot({
+      ...snapshot,
+      lobby: { ...snapshot.lobby, pause_ends_at: null },
+    })
+
+    expect(useGameStore.getState().pauseEndsAt).toBeNull()
+    expect(useGameStore.getState().awaitingReconnectSnapshot).toBe(false)
+    useGameStore.getState().applyGamePaused({ ends_at: '2026-12-13T12:05:00Z' })
+    expect(useGameStore.getState().pauseEndsAt).toBe('2026-12-13T12:05:00Z')
+  })
+
+  it('replaces any accusation result with the server unsolved reveal', () => {
+    const result = {
+      correct: { culprit: 'dr_strat', motive: 'inheritance', method: 'poison' },
+      reveal: 'The server-provided reveal.',
+      missed_clues: [],
+      elapsed_seconds: 180,
+    }
+    useGameStore.setState({ gameResult: GAME_RESULT, accusationModalOpen: true })
+    useGameStore.getState().applyGamePaused({ ends_at: '2026-12-13T12:05:00Z' })
+
+    useGameStore.getState().applyUnsolvedResult(result)
+    useGameStore.getState().applyUnsolvedResult(result)
+
+    expect(useGameStore.getState().unsolvedResult).toEqual(result)
+    expect(useGameStore.getState().gameResult).toBeNull()
+    expect(useGameStore.getState().pauseEndsAt).toBeNull()
+    expect(useGameStore.getState().accusationModalOpen).toBe(false)
+  })
+
   it('populates gameResult if snapshot has result and resets active accusation', () => {
     vi.stubEnv('VITE_USE_MOCK', 'false')
     useGameStore.setState({

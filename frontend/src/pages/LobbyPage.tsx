@@ -4,11 +4,13 @@ import { AccusationDialog } from '../components/AccusationDialog'
 import { CasePicker } from '../components/CasePicker'
 import { DevBanner } from '../components/DevBanner'
 import { EndScreen } from '../components/EndScreen'
+import { GamePauseScreen } from '../components/GamePauseScreen'
 import { LobbyCodeBadge } from '../components/LobbyCodeBadge'
 import { Navbar } from '../components/Navbar'
 import { PlayerList } from '../components/PlayerList'
 import { RoomView } from '../components/RoomView'
 import { ThemeScope } from '../components/ThemeScope'
+import { UnsolvedEndScreen } from '../components/UnsolvedEndScreen'
 import { useGameStore } from '../stores/gameStore'
 import { useCanStartGame, useIsHost, useLobbyStore } from '../stores/lobbyStore'
 import { isMockMode } from '../lib/mock'
@@ -28,6 +30,8 @@ export function LobbyPage() {
   const resumeLobby = useLobbyStore((s) => s.resumeLobby)
   const leaveLobby = useLobbyStore((s) => s.leaveLobby)
   const gameResult = useGameStore((s) => s.gameResult)
+  const unsolvedResult = useGameStore((s) => s.unsolvedResult)
+  const pauseEndsAt = useGameStore((s) => s.pauseEndsAt)
   const accusation = useGameStore((s) => s.accusation)
   const you = useGameStore((s) => s.snapshot?.you)
   const theme = useGameStore((s) => s.snapshot?.theme)
@@ -151,6 +155,20 @@ export function LobbyPage() {
     )
   }
 
+  // The unsolved reveal takes priority if the server has already ended a paused game.
+  if (unsolvedResult) {
+    return (
+      <ThemeScope theme={snapshotLobbyCode === lobby.code ? theme : undefined}>
+        <div className="page-wrapper">
+          <Navbar />
+          <main className="desk-container">
+            <UnsolvedEndScreen result={unsolvedResult} />
+          </main>
+        </div>
+      </ThemeScope>
+    )
+  }
+
   // If the game has ended / result is available, show the end screen immediately
   if (gameResult) {
     return (
@@ -169,10 +187,10 @@ export function LobbyPage() {
   if (lobby.status === 'playing') {
     return (
       <ThemeScope theme={theme}>
-        <div className="page-wrapper">
+        <div className="page-wrapper" inert={Boolean(pauseEndsAt)}>
           <Navbar />
           <main className="desk-container">
-            <AccusationDialog />
+            {!pauseEndsAt && <AccusationDialog />}
 
             {accusation ? (
               <div
@@ -213,6 +231,7 @@ export function LobbyPage() {
             <RoomView />
           </main>
         </div>
+        {pauseEndsAt && <GamePauseScreen endsAt={pauseEndsAt} />}
       </ThemeScope>
     )
   }

@@ -2,12 +2,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import themeMap from '../../../themes/conac/map.json'
+import { LobbyExitRedirect } from '../components/LobbyExitRedirect'
 import type { Ack, ClueCard, InspectAck } from '../contracts/game-api'
 import { emitEnterRoom, emitInspectObject, emitUnlockRoom, socket } from '../lib/socket'
 import { useGameStore } from '../stores/gameStore'
 import { useLobbyStore } from '../stores/lobbyStore'
 import { GAME_RESULT, makeSnapshot } from '../test/fixtures'
 import { LobbyPage } from './LobbyPage'
+import { HomePage } from './HomePage'
 
 vi.mock('../lib/socket', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/socket')>()),
@@ -20,7 +22,10 @@ function renderLobby(code: string) {
   render(
     <MemoryRouter initialEntries={[`/lobby/${code}`]}>
       <Routes>
-        <Route path="/lobby/:code" element={<LobbyPage />} />
+        <Route element={<LobbyExitRedirect />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/lobby/:code" element={<LobbyPage />} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   )
@@ -35,7 +40,7 @@ describe('LobbyPage', () => {
     HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
       this.open = false
     }
-    useLobbyStore.getState().leaveLobby()
+    useLobbyStore.getState().clearSession()
     useLobbyStore.setState({ cases: [] })
     useGameStore.getState().reset()
     vi.mocked(emitEnterRoom).mockReset()
@@ -133,6 +138,97 @@ describe('LobbyPage', () => {
         'fetch',
         vi.fn(async () => Response.json(themeMap)),
       )
+    })
+
+    function renderWaitingLobby(isHost: boolean) {
+      vi.spyOn(socket, 'connect').mockReturnValue(socket)
+      const { lobby, you } = makeSnapshot()
+      lobby.status = 'waiting'
+      lobby.players = [
+        { id: you, name: 'Detective Ion', is_host: isHost, connected: true },
+        { id: 'p2', name: 'Detective Radu', is_host: !isHost, connected: true },
+      ]
+      const session = { lobby_code: lobby.code, player_id: you, player_token: 't1' }
+      sessionStorage.setItem('mm_lobby_session', JSON.stringify(session))
+      useLobbyStore.setState({ session, cases: [lobby.case!] })
+      renderLobby(lobby.code)
+      act(() => {
+        for (const listener of socket.listeners('lobby:state')) listener(lobby)
+      })
+      return lobby
+    }
+
+    it('sends host difficulty and kick actions and renders the server updates', async () => {
+      const lobby = renderWaitingLobby(true)
+      vi.spyOn(socket, 'connected', 'get').mockReturnValue(true)
+      const emitWithAck = vi.fn(async () => ({ ok: true }))
+      vi.spyOn(socket, 'timeout').mockReturnValue({ emitWithAck } as never)
+      const difficulty = screen.getByRole('combobox', { name: 'Difficulty' })
+
+      await act(async () => fireEvent.change(difficulty, { target: { value: 'hard' } }))
+      expect(emitWithAck).toHaveBeenCalledWith('lobby:select_case', {
+        case_id: lobby.case!.case_id,
+        difficulty: 'hard',
+      })
+      expect(difficulty).toHaveValue('normal')
+      act(() => {
+        for (const listener of socket.listeners('lobby:state'))
+          listener({ ...lobby, difficulty: 'hard' })
+      })
+      expect(difficulty).toHaveValue('hard')
+
+      expect(screen.queryByRole('button', { name: 'Kick Detective Ion' })).not.toBeInTheDocument()
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Kick Detective Radu' })),
+      )
+      expect(emitWithAck).toHaveBeenLastCalledWith('lobby:kick', { player: 'p2' })
+      act(() => {
+        for (const listener of socket.listeners('lobby:state'))
+          listener({ ...lobby, difficulty: 'hard', players: lobby.players.slice(0, 1) })
+      })
+      expect(screen.queryByText('Detective Radu')).not.toBeInTheDocument()
+    })
+
+    it('shows guests the selected difficulty and takes a kicked guest home with a message', async () => {
+      const lobby = renderWaitingLobby(false)
+      expect(screen.queryByRole('combobox', { name: 'Difficulty' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Kick/ })).not.toBeInTheDocument()
+      act(() => {
+        for (const listener of socket.listeners('lobby:state'))
+          listener({ ...lobby, difficulty: 'easy' })
+      })
+      expect(screen.getByText('Difficulty: Easy')).toBeInTheDocument()
+      act(() => {
+        for (const listener of socket.listeners('lobby:kicked')) listener({})
+      })
+      expect(
+        await screen.findByRole('heading', { name: 'Investigation Bureau' }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('The host removed you from the lobby.')
+      expect(sessionStorage.getItem('mm_lobby_session')).toBeNull()
+      expect(socket.listeners('lobby:kicked')).toHaveLength(0)
+    })
+
+    it('keeps the session on a failed leave and goes home after a successful acknowledgement', async () => {
+      renderWaitingLobby(false)
+      vi.spyOn(socket, 'connected', 'get').mockReturnValue(true)
+      vi.spyOn(socket, 'disconnect').mockReturnValue(socket)
+      const emitWithAck = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, error: 'Could not leave right now.' })
+        .mockResolvedValueOnce({ ok: true })
+      vi.spyOn(socket, 'timeout').mockReturnValue({ emitWithAck } as never)
+      const leave = screen.getByRole('button', { name: 'Leave lobby' })
+
+      fireEvent.click(leave)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not leave right now.')
+      expect(sessionStorage.getItem('mm_lobby_session')).not.toBeNull()
+      fireEvent.click(leave)
+      expect(
+        await screen.findByRole('heading', { name: 'Investigation Bureau' }),
+      ).toBeInTheDocument()
+      expect(emitWithAck).toHaveBeenLastCalledWith('lobby:leave', {})
+      expect(sessionStorage.getItem('mm_lobby_session')).toBeNull()
     })
 
     it('shows the player’s notebook and updates it when a snapshot arrives', async () => {

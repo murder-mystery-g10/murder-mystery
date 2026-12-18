@@ -12,6 +12,7 @@ import type {
   EnterRoom,
   InspectAck,
   InspectObject,
+  KickPlayer,
   SelectCase,
   SocketAuth,
   StartGame,
@@ -90,6 +91,26 @@ export async function emitStartGame(payload: StartGame = {}, timeoutMs = 4000): 
   if (!socket.connected) return { ok: false, error: NOT_CONNECTED }
   try {
     return await socket.timeout(timeoutMs).emitWithAck('lobby:start', payload)
+  } catch {
+    return { ok: false, error: NO_ANSWER }
+  }
+}
+
+export async function emitLeaveLobby(timeoutMs = 4000): Promise<Ack> {
+  if (isMockMode()) return { ok: true }
+  if (!socket.connected) return { ok: false, error: NOT_CONNECTED }
+  try {
+    return await socket.timeout(timeoutMs).emitWithAck('lobby:leave', {})
+  } catch {
+    return { ok: false, error: NO_ANSWER }
+  }
+}
+
+export async function emitKickPlayer(payload: KickPlayer, timeoutMs = 4000): Promise<Ack> {
+  if (isMockMode()) return { ok: true }
+  if (!socket.connected) return { ok: false, error: NOT_CONNECTED }
+  try {
+    return await socket.timeout(timeoutMs).emitWithAck('lobby:kick', payload)
   } catch {
     return { ok: false, error: NO_ANSWER }
   }

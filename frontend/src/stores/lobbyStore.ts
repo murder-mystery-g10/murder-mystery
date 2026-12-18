@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import type { CaseSummary, LobbySession, LobbyState, Player } from '../contracts/game-api'
+import type {
+  CaseSummary,
+  Difficulty,
+  LobbySession,
+  LobbyState,
+  Player,
+} from '../contracts/game-api'
 import {
   createLobby as apiCreateLobby,
   fetchCases as apiFetchCases,
@@ -9,6 +15,8 @@ import { isMockMode } from '../lib/mock'
 import {
   connectLobbySocket,
   disconnectLobbySocket,
+  emitKickPlayer,
+  emitLeaveLobby,
   emitSelectCase,
   emitStartGame,
   socket,
@@ -43,14 +51,17 @@ export interface LobbyStoreState {
   cases: CaseSummary[]
   isLoading: boolean
   error: string | null
+  wasKicked: boolean
 
   // Actions
   createLobby: (playerName: string) => Promise<void>
   joinLobby: (code: string, playerName: string) => Promise<void>
   loadCases: () => Promise<void>
-  selectCase: (caseId: string) => Promise<void>
+  selectCase: (caseId: string, difficulty?: Difficulty) => Promise<void>
+  kickPlayer: (playerId: string) => Promise<void>
   startGame: () => Promise<void>
-  leaveLobby: () => void
+  leaveLobby: () => Promise<boolean>
+  clearSession: () => void
   resumeLobby: () => void
   clearError: () => void
 
@@ -59,26 +70,44 @@ export interface LobbyStoreState {
   setLobbyState: (state: LobbyState) => void
 }
 
-let socketListenerRegistered = false
-
-function setupSocketListener(
-  set: (fn: (state: LobbyStoreState) => Partial<LobbyStoreState>) => void,
-) {
-  if (socketListenerRegistered) return
-  socketListenerRegistered = true
-
-  socket.on('lobby:state', (updatedState: LobbyState) => {
-    set(() => ({ lobby: updatedState }))
-  })
-
-  socket.on('connect_error', (err: Error) => {
-    set(() => ({ error: `Could not connect to the game server: ${err.message}` }))
-  })
-  socket.on('connect', () => set(() => ({ error: null })))
-}
-
 export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
-  setupSocketListener(set)
+  let removeSocketListeners: (() => void) | undefined
+
+  function clearSession(wasKicked = false) {
+    removeSocketListeners?.()
+    removeSocketListeners = undefined
+    disconnectLobbySocket()
+    persistSession(null)
+    set({
+      session: null,
+      lobby: null,
+      isLoading: false,
+      wasKicked,
+      error: wasKicked ? 'The host removed you from the lobby.' : null,
+    })
+  }
+
+  function connectSession(session: LobbySession) {
+    removeSocketListeners?.()
+    const onState = (lobby: LobbyState) => {
+      if (lobby.code === session.lobby_code) set({ lobby })
+    }
+    const onKicked = () => clearSession(true)
+    const onError = (err: Error) =>
+      set({ error: `Could not connect to the game server: ${err.message}` })
+    const onConnect = () => set({ error: null })
+    socket.on('lobby:state', onState)
+    socket.on('lobby:kicked', onKicked)
+    socket.on('connect_error', onError)
+    socket.on('connect', onConnect)
+    removeSocketListeners = () => {
+      socket.off('lobby:state', onState)
+      socket.off('lobby:kicked', onKicked)
+      socket.off('connect_error', onError)
+      socket.off('connect', onConnect)
+    }
+    connectLobbySocket({ lobby_code: session.lobby_code, player_token: session.player_token })
+  }
 
   return {
     session: getStoredSession(),
@@ -86,9 +115,10 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
     cases: [],
     isLoading: false,
     error: null,
+    wasKicked: false,
 
     createLobby: async (playerName: string) => {
-      set({ isLoading: true, error: null })
+      set({ isLoading: true, error: null, wasKicked: false })
       try {
         const session = await apiCreateLobby({
           player_name: playerName.trim(),
@@ -120,10 +150,7 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
 
         // Mock sessions are fake, so there is no server to connect to.
         if (!isMockMode()) {
-          connectLobbySocket({
-            lobby_code: session.lobby_code,
-            player_token: session.player_token,
-          })
+          connectSession(session)
         }
 
         // Fetch available cases
@@ -138,7 +165,7 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
     },
 
     joinLobby: async (code: string, playerName: string) => {
-      set({ isLoading: true, error: null })
+      set({ isLoading: true, error: null, wasKicked: false })
       const normalizedCode = code.trim().toUpperCase()
 
       try {
@@ -183,10 +210,7 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
 
         // Mock sessions are fake, so there is no server to connect to.
         if (!isMockMode()) {
-          connectLobbySocket({
-            lobby_code: session.lobby_code,
-            player_token: session.player_token,
-          })
+          connectSession(session)
         }
 
         // Fetch available cases
@@ -201,49 +225,70 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
     },
 
     loadCases: async () => {
+      const { session } = get()
       try {
         const cases = await apiFetchCases()
         set({ cases })
       } catch (err: unknown) {
+        if (get().session !== session) return
         set({
           error: err instanceof Error ? err.message : 'Could not load the case library.',
         })
       }
     },
 
-    selectCase: async (caseId: string) => {
-      const { lobby, cases } = get()
-      if (!lobby) return
+    selectCase: async (caseId, difficulty = get().lobby?.difficulty ?? 'normal') => {
+      const { lobby, cases, session, isLoading } = get()
+      if (lobby?.status !== 'waiting' || isLoading) return
+      if (!lobby.players.some((player) => player.id === session?.player_id && player.is_host))
+        return
 
       const chosenCase = cases.find((c) => c.case_id === caseId) ?? null
       set({ isLoading: true, error: null })
 
-      try {
-        const ack = await emitSelectCase({ case_id: caseId })
-        if (!ack.ok) {
-          throw new Error(ack.error ?? 'Could not select the case.')
-        }
+      const ack = await emitSelectCase({ case_id: caseId, difficulty })
+      if (get().session !== session) return
+      if (!ack.ok) {
+        set({ isLoading: false, error: ack.error ?? 'Could not select the case.' })
+        return
+      }
 
-        // Update local state (in case server has not emitted lobby:state yet)
-        set((state) => ({
-          isLoading: false,
-          lobby: state.lobby ? { ...state.lobby, case: chosenCase } : null,
-        }))
-      } catch (err: unknown) {
+      if (isMockMode()) {
+        set({ lobby: { ...lobby, case: chosenCase, difficulty } })
+      }
+      set({ isLoading: false })
+    },
+
+    kickPlayer: async (playerId) => {
+      const { lobby, session, isLoading } = get()
+      if (lobby?.status !== 'waiting' || !session || isLoading || playerId === session.player_id)
+        return
+      if (!lobby.players.some((player) => player.id === session.player_id && player.is_host)) return
+      if (!lobby.players.some((player) => player.id === playerId)) return
+
+      set({ isLoading: true, error: null })
+      const ack = await emitKickPlayer({ player: playerId })
+      if (get().session !== session) return
+      if (!ack.ok) {
+        set({ isLoading: false, error: ack.error ?? 'Could not remove the player.' })
+        return
+      }
+      if (isMockMode()) {
         set({
-          isLoading: false,
-          error: err instanceof Error ? err.message : 'Could not select the case.',
+          lobby: { ...lobby, players: lobby.players.filter((player) => player.id !== playerId) },
         })
       }
+      set({ isLoading: false })
     },
 
     startGame: async () => {
-      const { lobby } = get()
-      if (!lobby) return
+      const { lobby, session, isLoading } = get()
+      if (!lobby || isLoading) return
 
       set({ isLoading: true, error: null })
       try {
         const ack = await emitStartGame({})
+        if (get().session !== session) return
         if (!ack.ok) {
           throw new Error(ack.error ?? 'Could not start the game.')
         }
@@ -254,6 +299,7 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
           lobby: state.lobby ? { ...state.lobby, status: 'playing' } : null,
         }))
       } catch (err: unknown) {
+        if (get().session !== session) return
         set({
           isLoading: false,
           error: err instanceof Error ? err.message : 'Could not start the game.',
@@ -267,20 +313,27 @@ export const useLobbyStore = create<LobbyStoreState>()((set, get) => {
       set({ error: null })
       // Reuse the saved identity. The server authenticates it, joins its lobby,
       // and sends lobby:state plus game:snapshot for a running game.
-      connectLobbySocket({ lobby_code: session.lobby_code, player_token: session.player_token })
+      connectSession(session)
     },
 
-    leaveLobby: () => {
-      disconnectLobbySocket()
-      persistSession(null)
-      set({
-        session: null,
-        lobby: null,
-        error: null,
-      })
+    leaveLobby: async () => {
+      const { lobby, session, isLoading } = get()
+      if (isLoading) return false
+      if (lobby?.status === 'waiting' && !isMockMode()) {
+        set({ isLoading: true, error: null })
+        const ack = await emitLeaveLobby()
+        if (get().session !== session) return false
+        if (!ack.ok) {
+          set({ isLoading: false, error: ack.error ?? 'Could not leave the lobby.' })
+          return false
+        }
+      }
+      clearSession()
+      return true
     },
 
-    clearError: () => set({ error: null }),
+    clearSession: () => clearSession(),
+    clearError: () => set({ error: null, wasKicked: false }),
 
     setLobbyState: (lobby: LobbyState) => set({ lobby }),
 

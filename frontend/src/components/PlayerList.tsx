@@ -4,9 +4,17 @@ interface PlayerListProps {
   players: Player[]
   currentUserId?: string
   requiredCount?: number
+  onKickPlayer?: (playerId: string) => void
+  isLoading?: boolean
 }
 
-export function PlayerList({ players, currentUserId, requiredCount = 4 }: PlayerListProps) {
+export function PlayerList({
+  players,
+  currentUserId,
+  requiredCount = 4,
+  onKickPlayer,
+  isLoading = false,
+}: PlayerListProps) {
   const isFull = players.length >= requiredCount
 
   return (
@@ -51,6 +59,17 @@ export function PlayerList({ players, currentUserId, requiredCount = 4 }: Player
 
               <div className="roster-row-right">
                 {player.is_host && <span className="badge-host-stamp">Host</span>}
+                {onKickPlayer && !isYou && !player.is_host && (
+                  <button
+                    type="button"
+                    className="btn-text-action"
+                    aria-label={`Kick ${player.name}`}
+                    disabled={isLoading}
+                    onClick={() => onKickPlayer(player.id)}
+                  >
+                    Kick
+                  </button>
+                )}
               </div>
             </li>
           )
